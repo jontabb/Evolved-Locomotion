@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<!--
+  EVOLVED LOCOMOTION — Anatomy of an Evolved Organism
+  A reference schematic of the generic simulated organism.
+
+  Free to share and adapt, for any purpose including commercially, provided the
+  original is credited. Licensed under Creative Commons Attribution 4.0
+  International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
+
+  Please credit as:  Evolved Locomotion — <ADD YOUR PROJECT URL HERE>
+
+  The simulation source files are licensed separately, under the MIT Licence.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anatomy of an Evolved Organism</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --paper:#eef1f4;
+    --plate:#f8fafb;
+    --ink:#1b2126;
+    --ink-2:#4c5862;
+    --ink-3:#7b8894;
+    --rule:#c7d0d8;
+    --rule-2:#dde3e9;
+    --muscle:#b8413b;
+    --tendon:#1f7c72;
+    --bone:#6f7d91;
+    --energy:#a86a14;
+    --accent:#1f7c72;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --paper:#10151a;
+      --plate:#161d24;
+      --ink:#e2e8ee;
+      --ink-2:#a3b0bc;
+      --ink-3:#74828e;
+      --rule:#2e3a45;
+      --rule-2:#232d36;
+      --muscle:#e0675f;
+      --tendon:#4fc0b2;
+      --bone:#93a1b5;
+      --energy:#d9a04a;
+      --accent:#4fc0b2;
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:#10151a; --plate:#161d24; --ink:#e2e8ee; --ink-2:#a3b0bc; --ink-3:#74828e;
+    --rule:#2e3a45; --rule-2:#232d36; --muscle:#e0675f; --tendon:#4fc0b2;
+    --bone:#93a1b5; --energy:#d9a04a; --accent:#4fc0b2;
+  }
+
+  body{background:var(--paper); color:var(--ink);
+       font-family:"Source Serif 4",Georgia,serif; line-height:1.6;}
+  .wrap{max-width:860px; margin:0 auto; padding-inline:20px; padding-block:48px 72px;}
+
+  h1{font-family:Archivo,system-ui,sans-serif; font-weight:700; font-size:clamp(28px,5vw,42px);
+     line-height:1.08; letter-spacing:-.015em; margin:0 0 6px; text-wrap:balance;}
+  .standfirst{font-size:17px; color:var(--ink-2); max-width:62ch; margin:0 0 10px;}
+  .meta{font-family:"IBM Plex Mono",monospace; font-size:11.5px; letter-spacing:.07em;
+        text-transform:uppercase; color:var(--ink-3);}
+
+  hr.major{border:0; border-top:1px solid var(--rule); margin:40px 0 0;}
+
+  .plate{margin-block:44px 0;}
+  .plate-head{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin-bottom:6px;}
+  .plate-num{font-family:"IBM Plex Mono",monospace; font-size:12px; font-weight:600;
+             letter-spacing:.14em; color:var(--accent);}
+  .plate h2{font-family:Archivo,system-ui,sans-serif; font-weight:600; font-size:clamp(20px,3vw,26px);
+            margin:0; letter-spacing:-.01em; text-wrap:balance;}
+  .plate > p{max-width:64ch; margin:10px 0 0; color:var(--ink-2);}
+  .plate > p strong{color:var(--ink); font-weight:600;}
+
+  figure{margin:22px 0 0; background:var(--plate); border:1px solid var(--rule-2);
+         border-radius:3px; padding:18px 16px 12px; overflow-x:auto;}
+  figure svg{display:block; max-width:100%; height:auto; margin-inline:auto; color:var(--ink);}
+  figcaption{font-family:"IBM Plex Mono",monospace; font-size:11.5px; line-height:1.55;
+             color:var(--ink-3); margin-top:14px; padding-top:10px;
+             border-top:1px solid var(--rule-2);}
+
+  .keyrow{display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:16px;
+          font-family:"IBM Plex Mono",monospace; font-size:11.5px; color:var(--ink-2);}
+  .keyrow span{display:inline-flex; align-items:center; gap:7px;}
+  .sw{width:15px; height:3px; border-radius:2px; flex:none;}
+  .dot{width:11px; height:11px; border-radius:50%; flex:none;}
+
+  table{width:100%; border-collapse:collapse; margin-top:20px; font-size:14px;}
+  caption{font-family:"IBM Plex Mono",monospace; font-size:11.5px; letter-spacing:.09em;
+          text-transform:uppercase; color:var(--ink-3); text-align:left; padding-bottom:8px;}
+  th,td{text-align:left; padding:7px 12px 7px 0; border-bottom:1px solid var(--rule-2);
+        vertical-align:top;}
+  th{font-family:Archivo,system-ui,sans-serif; font-weight:600; font-size:12px;
+     letter-spacing:.05em; text-transform:uppercase; color:var(--ink-3);}
+  td:first-child{font-family:"IBM Plex Mono",monospace; font-size:12.5px; white-space:nowrap;
+                 color:var(--ink);}
+  td.num{font-variant-numeric:tabular-nums;}
+
+  .callout{margin-top:22px; padding:14px 16px; border-left:3px solid var(--accent);
+           background:var(--plate); font-size:15px;}
+  .callout b{font-family:Archivo,system-ui,sans-serif; font-size:12px; letter-spacing:.08em;
+             text-transform:uppercase; color:var(--accent); display:block; margin-bottom:4px;}
+
+  .split{display:grid; grid-template-columns:1fr 1fr; gap:0 34px; margin-top:20px;}
+  .split h3{font-family:Archivo,system-ui,sans-serif; font-size:13px; letter-spacing:.07em;
+            text-transform:uppercase; margin:0 0 8px; color:var(--ink-3);}
+  .split ul{margin:0; padding-left:18px; font-size:14.5px; color:var(--ink-2);}
+  .split li{margin-bottom:5px;}
+  @media (max-width:640px){ .split{grid-template-columns:1fr; gap:24px;} }
+
+  code{font-family:"IBM Plex Mono",monospace; font-size:.9em; color:var(--ink);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="meta">Locomotion simulation · reference plate</p>
+    <h1>Anatomy of an Evolved Organism</h1>
+    <p class="standfirst">A generic specimen. No creature in the simulation looks exactly like
+    this — the point is that every one of them is assembled from these parts, and nothing else.</p>
+    <p class="meta">Six plates · body · spring · senses · nervous system · genome · ledger</p>
+  </header>
+
+  <hr class="major">
+
+  <!-- ══════════════════════ PLATE I ══════════════════════ -->
+  <section class="plate">
+    <div class="plate-head"><span class="plate-num">PLATE I</span><h2>The body</h2></div>
+    <p>Two kinds of part, and no others: <strong>nodes</strong> (weighted balls) and
+    <strong>springs</strong> (connections between exactly two nodes). There is no skin, no
+    joint, no limb and no foot — those are words for patterns you may notice, not objects in
+    the code.</p>
+
+    <figure>
+      <svg viewBox="0 0 700 400" role="img" aria-label="A generic four-node organism on the ground, with callouts naming the node and spring properties">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+
+        <!-- ground -->
+        <line x1="40" y1="318" x2="600" y2="318" stroke="currentColor" stroke-width="1.5" opacity=".55"/>
+        <g stroke="currentColor" stroke-width="1" opacity=".22">
+          <line x1="46" y1="318" x2="36" y2="330"/><line x1="86" y1="318" x2="76" y2="330"/>
+          <line x1="126" y1="318" x2="116" y2="330"/><line x1="166" y1="318" x2="156" y2="330"/>
+          <line x1="206" y1="318" x2="196" y2="330"/><line x1="246" y1="318" x2="236" y2="330"/>
+          <line x1="286" y1="318" x2="276" y2="330"/><line x1="326" y1="318" x2="316" y2="330"/>
+          <line x1="366" y1="318" x2="356" y2="330"/><line x1="406" y1="318" x2="396" y2="330"/>
+          <line x1="446" y1="318" x2="436" y2="330"/><line x1="486" y1="318" x2="476" y2="330"/>
+          <line x1="526" y1="318" x2="516" y2="330"/><line x1="566" y1="318" x2="556" y2="330"/>
+        </g>
+        <text x="40" y="348" font-family="IBM Plex Mono, monospace" font-size="11" fill="currentColor" opacity=".55">ground</text>
+
+        <!-- springs -->
+        <line x1="150" y1="300" x2="300" y2="196" stroke="var(--bone)" stroke-width="6" stroke-linecap="round"/>
+        <line x1="300" y1="196" x2="438" y2="140" stroke="var(--muscle)" stroke-width="5" stroke-linecap="round"/>
+        <line x1="300" y1="196" x2="474" y2="300" stroke="var(--tendon)" stroke-width="5" stroke-linecap="round"/>
+        <line x1="150" y1="300" x2="474" y2="300" stroke="var(--muscle)" stroke-width="3.5" stroke-linecap="round"/>
+
+        <!-- nodes -->
+        <circle cx="150" cy="300" r="19" fill="var(--muscle)" opacity=".85"/>
+        <circle cx="150" cy="300" r="25" fill="none" stroke="var(--energy)" stroke-width="2.5"/>
+        <circle cx="474" cy="300" r="10" fill="var(--tendon)" opacity=".85"/>
+        <circle cx="474" cy="300" r="16" fill="none" stroke="var(--energy)" stroke-width="2.5"/>
+        <circle cx="300" cy="196" r="13" fill="var(--bone)" opacity=".9"/>
+        <circle cx="438" cy="140" r="8" fill="var(--tendon)" opacity=".85"/>
+
+        <!-- callouts -->
+        <g stroke="currentColor" stroke-width="1" opacity=".45" fill="none" marker-end="url(#a1)">
+          <path d="M150 268 L150 228 L300 228"/>
+          <path d="M228 244 L210 120 L300 120"/>
+          <path d="M370 166 L400 74 L470 74"/>
+          <path d="M312 248 L360 262 L470 262"/>
+          <path d="M474 322 L474 366 L390 366"/>
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">
+          <text x="306" y="232">NODE — mass 0.3–3.0, grip μ 0.01–1.6</text>
+          <text x="306" y="124">BONE — a spring whose gain ≈ 0</text>
+          <text x="476" y="78">MUSCLE — a spring whose gain ≠ 0</text>
+          <text x="476" y="266">contracting (red) / extending (teal)</text>
+          <text x="384" y="370" text-anchor="end">amber ring = touching ground now</text>
+        </g>
+      </svg>
+      <figcaption>Four nodes, four springs. Node radius on screen encodes mass; node colour
+      encodes grip. One spring here is a bone — structurally identical to the others, with its
+      actuation gain sitting at zero.</figcaption>
+    </figure>
+
+    <div class="keyrow">
+      <span><i class="sw" style="background:var(--bone)"></i>bone · unpowered</span>
+      <span><i class="sw" style="background:var(--muscle)"></i>muscle, shorter than rest</span>
+      <span><i class="sw" style="background:var(--tendon)"></i>muscle, longer than rest</span>
+      <span><i class="dot" style="background:var(--muscle)"></i>grippy node</span>
+      <span><i class="dot" style="background:var(--tendon)"></i>slippery node</span>
+    </div>
+
+    <table>
+      <caption>What each part carries in the genome</caption>
+      <tr><th>Gene</th><th>On</th><th>Range</th><th>What it does</th></tr>
+      <tr><td>mass</td><td>node</td><td class="num">0.3 – 3.0</td><td>inertia, and the weight it presses into the ground</td></tr>
+      <tr><td>μ</td><td>node</td><td class="num">0.01 – 1.6</td><td>Coulomb friction coefficient — how well it grips</td></tr>
+      <tr><td>k</td><td>spring</td><td class="num">30 – 700</td><td>stiffness</td></tr>
+      <tr><td>damping</td><td>spring</td><td class="num">0.2 – 8</td><td>internal viscosity; dissipates energy as heat</td></tr>
+      <tr><td>rest scale</td><td>spring</td><td class="num">0.7 – 1.35</td><td>sets the length the spring is happy at</td></tr>
+      <tr><td>gain</td><td>spring</td><td class="num">−0.6 – +0.6</td><td>how far the nervous system may move that length</td></tr>
+    </table>
+
+    <div class="callout"><b>The load-bearing fact</b>
+      Bone and muscle are not two things. They are one object with a dial on it, and mutation
+      turns that dial in both directions. Which parts of a creature end up as skeleton and which
+      as motor is something evolution settles, run by run.
+    </div>
+  </section>
+
+  <!-- ══════════════════════ PLATE II ══════════════════════ -->
+  <section class="plate">
+    <div class="plate-head"><span class="plate-num">PLATE II</span><h2>One spring, in section</h2></div>
+    <p>A spring has <strong>three lengths</strong> and the difference between two of them is
+    the force. The genome fixes one, the nervous system moves another, and the world decides
+    the third.</p>
+
+    <figure>
+      <svg viewBox="0 0 700 330" role="img" aria-label="Diagram of a spring showing rest length, commanded length and current length, and the gain dial that turns a muscle into a bone">
+        <defs>
+          <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+
+        <!-- the three lengths -->
+        <g font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">
+          <text x="40" y="34" font-size="12" opacity=".6">THE THREE LENGTHS</text>
+        </g>
+        <circle cx="70" cy="86" r="10" fill="var(--bone)"/>
+        <line x1="70" y1="86" x2="430" y2="86" stroke="var(--muscle)" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="430" cy="86" r="10" fill="var(--bone)"/>
+
+        <g stroke="currentColor" stroke-width="1.2" opacity=".75">
+          <line x1="70" y1="120" x2="330" y2="120"/>
+          <line x1="70" y1="116" x2="70" y2="124"/><line x1="330" y1="116" x2="330" y2="124"/>
+          <line x1="70" y1="146" x2="270" y2="146"/>
+          <line x1="70" y1="142" x2="70" y2="150"/><line x1="270" y1="142" x2="270" y2="150"/>
+          <line x1="70" y1="172" x2="430" y2="172"/>
+          <line x1="70" y1="168" x2="70" y2="176"/><line x1="430" y1="168" x2="430" y2="176"/>
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">
+          <text x="340" y="124">L₀ — rest length · <tspan fill="var(--ink-3)">from the genome, fixed for life</tspan></text>
+          <text x="280" y="150">L_target — <tspan fill="var(--ink-3)">what the muscle is being told, right now</tspan></text>
+          <text x="440" y="176">L_now — <tspan fill="var(--ink-3)">what the world has actually allowed</tspan></text>
+        </g>
+
+        <line x1="270" y1="196" x2="430" y2="196" stroke="var(--muscle)" stroke-width="2" stroke-dasharray="4 3"/>
+        <text x="350" y="214" font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--muscle)" text-anchor="middle">force ∝ this gap</text>
+
+        <!-- the gain dial -->
+        <text x="40" y="262" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor" opacity=".6">THE GAIN DIAL</text>
+        <line x1="70" y1="292" x2="620" y2="292" stroke="currentColor" stroke-width="1.5" opacity=".5"/>
+        <g stroke="currentColor" stroke-width="1" opacity=".4">
+          <line x1="70" y1="286" x2="70" y2="298"/><line x1="345" y1="284" x2="345" y2="300"/>
+          <line x1="620" y1="286" x2="620" y2="298"/>
+        </g>
+        <rect x="325" y="280" width="40" height="24" rx="3" fill="var(--bone)" opacity=".3"/>
+        <circle cx="140" cy="292" r="7" fill="var(--muscle)"/>
+        <circle cx="540" cy="292" r="7" fill="var(--tendon)"/>
+        <g font-family="IBM Plex Mono, monospace" font-size="11.5" fill="currentColor">
+          <text x="70" y="318" text-anchor="middle">−0.6</text>
+          <text x="345" y="318" text-anchor="middle">0</text>
+          <text x="620" y="318" text-anchor="middle">+0.6</text>
+          <text x="140" y="272" text-anchor="middle" fill="var(--muscle)">shortens on drive</text>
+          <text x="345" y="268" text-anchor="middle" fill="var(--bone)">BONE</text>
+          <text x="540" y="272" text-anchor="middle" fill="var(--tendon)">lengthens on drive</text>
+        </g>
+        <path d="M200 292 L300 292" stroke="currentColor" stroke-width="1" opacity=".45" marker-end="url(#a2)" fill="none"/>
+        <path d="M480 292 L392 292" stroke="currentColor" stroke-width="1" opacity=".45" marker-end="url(#a2)" fill="none"/>
+      </svg>
+      <figcaption>The motor neuron for this spring outputs a number between −1 and +1. That
+      number times the gain times L₀ is how far the commanded length moves. Gain near zero and
+      the command does nothing, however loudly it is sent — that is a bone.</figcaption>
+    </figure>
+
+    <div class="callout"><b>Why this matters for what you see</b>
+      Red means the spring is currently shorter than its rest length, teal means longer. A
+      muscle cycling red–teal–red is a rhythm, and rhythm is a genuine finding: no oscillator,
+      metronome or stepping pattern exists anywhere in the code. It has to be built out of
+      nerve cells wired back onto themselves.
+    </div>
+  </section>
+
+  <!-- ══════════════════════ PLATE III ══════════════════════ -->
+  <section class="plate">
+    <div class="plate-head"><span class="plate-num">PLATE III</span><h2>What it can feel</h2></div>
+    <p>There is <strong>no compass and no head</strong>. Nothing in the code defines which end
+    of a creature is the front. Direction is sensed per spring, as the angle between that
+    spring's own axis and the bearing to the food — so the same prey produces a different
+    number in every muscle.</p>
+
+    <figure>
+      <svg viewBox="0 0 700 330" role="img" aria-label="Three springs on one body each receive a different alignment value from the same prey item, because direction is sensed per spring rather than for the body as a whole">
+        <defs>
+          <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="var(--energy)"/>
+          </marker>
+        </defs>
+
+        <line x1="30" y1="272" x2="520" y2="272" stroke="currentColor" stroke-width="1.5" opacity=".5"/>
+
+        <!-- body: 3 nodes, 3 springs -->
+        <line x1="120" y1="252" x2="250" y2="150" stroke="var(--muscle)" stroke-width="5" stroke-linecap="round"/>
+        <line x1="250" y1="150" x2="330" y2="254" stroke="var(--tendon)" stroke-width="5" stroke-linecap="round"/>
+        <line x1="120" y1="252" x2="330" y2="254" stroke="var(--bone)" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="120" cy="252" r="15" fill="var(--muscle)" opacity=".8"/>
+        <circle cx="250" cy="150" r="10" fill="var(--tendon)" opacity=".8"/>
+        <circle cx="330" cy="254" r="10" fill="var(--tendon)" opacity=".8"/>
+
+        <!-- prey -->
+        <line x1="600" y1="272" x2="600" y2="182" stroke="var(--energy)" stroke-width="1.2" opacity=".5"/>
+        <circle cx="600" cy="176" r="9" fill="var(--energy)"/>
+        <circle cx="600" cy="176" r="17" fill="none" stroke="var(--energy)" stroke-width="1" opacity=".4"/>
+        <text x="600" y="306" font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--energy)" text-anchor="middle">prey</text>
+
+        <!-- bearings from each spring midpoint -->
+        <g stroke="var(--energy)" stroke-width="1.2" stroke-dasharray="5 4" fill="none" marker-end="url(#a3)" opacity=".8">
+          <line x1="185" y1="201" x2="570" y2="180"/>
+          <line x1="290" y1="202" x2="572" y2="181"/>
+          <line x1="225" y1="253" x2="570" y2="184"/>
+        </g>
+
+        <g font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">
+          <text x="150" y="176" text-anchor="end">+0.81</text>
+          <text x="316" y="196">−0.34</text>
+          <text x="225" y="284" text-anchor="middle">+0.12</text>
+          <text x="30" y="40" opacity=".6">EACH SPRING GETS ITS OWN NUMBER</text>
+          <text x="30" y="64" fill="var(--ink-3)">alignment of that spring's axis with the bearing to food</text>
+        </g>
+
+        <!-- the rest of the sense list -->
+        <g font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">
+          <text x="440" y="40" opacity=".6">ALSO SENSED</text>
+          <text x="440" y="64" fill="var(--ink-3)">own stretch</text>
+          <text x="440" y="84" fill="var(--ink-3)">ground contact, per node</text>
+          <text x="440" y="104" fill="var(--ink-3)">how close the food is</text>
+          <text x="440" y="124" fill="var(--ink-3)">how fast the body is going</text>
+          <text x="440" y="144" fill="var(--ink-3)">whether things just improved</text>
+        </g>
+      </svg>
+      <figcaption>Three springs, one prey item, three different readings. Steering has to be
+      assembled out of a body's worth of local answers to the question <em>am I, personally,
+      pointing at dinner?</em></figcaption>
+    </figure>
+  </section>
+
+  <!-- ══════════════════════ PLATE IV ══════════════════════ -->
+  <section class="plate">
+    <div class="plate-head"><span class="plate-num">PLATE IV</span><h2>The nervous system</h2></div>
+    <p>Two levels. Every spring owns a <strong>local nerve cell</strong> that sees only its own
+    patch of body. Above them sits a pool of eight <strong>brain cells</strong> that see
+    <em>no raw receptors at all</em> — only the processed reports coming up from below.</p>
+
+    <figure>
+      <svg viewBox="0 0 700 430" role="img" aria-label="Signal flow: receptors feed local interneurons, which ascend to a hidden brain pool, which sends descending drive back to motor neurons and muscles, closing through the body and the world">
+        <defs>
+          <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+          </marker>
+          <marker id="a4g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="var(--accent)"/>
+          </marker>
+        </defs>
+
+        <!-- brain -->
+        <rect x="200" y="30" width="300" height="62" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <g fill="var(--accent)">
+          <circle cx="232" cy="61" r="7"/><circle cx="264" cy="61" r="7"/><circle cx="296" cy="61" r="7"/>
+          <circle cx="328" cy="61" r="7"/><circle cx="360" cy="61" r="7"/><circle cx="392" cy="61" r="7"/>
+          <circle cx="424" cy="61" r="7"/><circle cx="456" cy="61" r="7"/>
+        </g>
+        <text x="200" y="22" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">BRAIN POOL — 8 cells</text>
+        <text x="510" y="52" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-3)">sees: summaries only,</text>
+        <text x="510" y="70" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-3)">plus its own state</text>
+
+        <!-- local layer -->
+        <rect x="200" y="166" width="300" height="56" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <g fill="var(--bone)">
+          <circle cx="250" cy="194" r="8"/><circle cx="310" cy="194" r="8"/>
+          <circle cx="370" cy="194" r="8"/><circle cx="430" cy="194" r="8"/>
+        </g>
+        <text x="200" y="158" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">LOCAL CELLS — one per spring</text>
+        <text x="510" y="190" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-3)">sees: its own spring,</text>
+        <text x="510" y="208" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-3)">its own two nodes</text>
+
+        <!-- motor -->
+        <rect x="200" y="272" width="300" height="52" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <g fill="var(--muscle)">
+          <circle cx="250" cy="298" r="8"/><circle cx="310" cy="298" r="8"/>
+          <circle cx="370" cy="298" r="8"/><circle cx="430" cy="298" r="8"/>
+        </g>
+        <text x="200" y="264" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">MOTOR CELLS — one per spring</text>
+
+        <!-- body / world -->
+        <rect x="200" y="368" width="300" height="46" rx="4" fill="var(--bone)" opacity=".18"/>
+        <text x="350" y="396" font-family="IBM Plex Mono, monospace" font-size="12.5" fill="currentColor" text-anchor="middle">BODY IN THE WORLD</text>
+
+        <!-- arrows -->
+        <path d="M290 166 L290 100" stroke="var(--accent)" stroke-width="1.8" fill="none" marker-end="url(#a4g)"/>
+        <text x="282" y="136" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--accent)" text-anchor="end">ascending</text>
+        <path d="M410 100 L410 160" stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#a4)" opacity=".8"/>
+        <text x="420" y="136" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="currentColor" opacity=".7">descending</text>
+
+        <path d="M350 222 L350 266" stroke="currentColor" stroke-width="1.8" fill="none" marker-end="url(#a4)" opacity=".8"/>
+        <path d="M350 324 L350 362" stroke="var(--muscle)" stroke-width="1.8" fill="none" marker-end="url(#a4)" opacity=".9"/>
+        <text x="360" y="350" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--muscle)">drives muscles</text>
+
+        <!-- feedback loop around the left -->
+        <path d="M200 391 L120 391 L120 194 L194 194" stroke="var(--accent)" stroke-width="1.6"
+              fill="none" marker-end="url(#a4g)" stroke-dasharray="6 4"/>
+        <text x="112" y="290" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--accent)"
+              text-anchor="end" transform="rotate(-90 112 290)">what the body did, felt again</text>
+      </svg>
+      <figcaption>The loop closes through the world, not inside the head. Because the brain pool
+      never touches a raw receptor, silencing it leaves every local reflex running — which makes
+      decerebration a real experiment rather than a metaphor.</figcaption>
+    </figure>
+
+    <div class="split">
+      <div><h3>A local cell sees</h3>
+        <ul><li>its own spring's stretch</li><li>its own spring's alignment to food</li>
+        <li>ground contact at its two nodes</li><li>whether things just improved</li>
+        <li>what it itself did last tick</li><li>orders from above</li></ul></div>
+      <div><h3>A brain cell sees</h3>
+        <ul><li>all the local cells' reports</li><li>how close the food is</li>
+        <li>how fast the whole body is going</li><li>what fraction of it is on the ground</li>
+        <li>whether things just improved</li><li>the other brain cells</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════ PLATE V ══════════════════════ -->
+  <section class="plate">
+    <div class="plate-head"><span class="plate-num">PLATE V</span><h2>The genome</h2></div>
+    <p>A fixed set of slots — twelve for nodes, twenty-four for springs — most of them switched
+    off at any time. <strong>Switched-off slots still carry genes, and those genes still
+    mutate.</strong> A body that regrows a limb inherits one that has been quietly drifting for
+    generations.</p>
+
+    <figure>
+      <svg viewBox="0 0 700 320" role="img" aria-label="The genome as slot arrays: some node and spring slots active and expressed, others dormant but still mutating, plus the weight matrix and per-neuron learning rule genes">
+        <g font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">
+          <text x="30" y="30" opacity=".6">NODE SLOTS · 12</text>
+        </g>
+        <g>
+          <rect x="30" y="44" width="34" height="34" rx="3" fill="var(--accent)" opacity=".85"/>
+          <rect x="70" y="44" width="34" height="34" rx="3" fill="var(--accent)" opacity=".85"/>
+          <rect x="110" y="44" width="34" height="34" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3" opacity=".55"/>
+          <rect x="150" y="44" width="34" height="34" rx="3" fill="var(--accent)" opacity=".85"/>
+          <rect x="190" y="44" width="34" height="34" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3" opacity=".55"/>
+          <rect x="230" y="44" width="34" height="34" rx="3" fill="var(--accent)" opacity=".85"/>
+          <rect x="270" y="44" width="34" height="34" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3" opacity=".55"/>
+          <rect x="310" y="44" width="34" height="34" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3" opacity=".55"/>
+          <rect x="350" y="44" width="34" height="34" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3" opacity=".55"/>
+          <rect x="390" y="44" width="34" height="34" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3" opacity=".55"/>
+          <rect x="430" y="44" width="34" height="34" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3" opacity=".55"/>
+          <rect x="470" y="44" width="34" height="34" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 3" opacity=".55"/>
+        </g>
+        <text x="520" y="58" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--accent)">expressed</text>
+        <text x="520" y="76" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-3)">dormant — still mutating</text>
+
+        <text x="30" y="118" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor" opacity=".6">SPRING SLOTS · 24</text>
+        <g>
+          <rect x="30" y="132" width="17" height="30" rx="2" fill="var(--muscle)" opacity=".8"/>
+          <rect x="52" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="74" y="132" width="17" height="30" rx="2" fill="var(--bone)" opacity=".8"/>
+          <rect x="96" y="132" width="17" height="30" rx="2" fill="var(--muscle)" opacity=".8"/>
+          <rect x="118" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="140" y="132" width="17" height="30" rx="2" fill="var(--tendon)" opacity=".8"/>
+          <rect x="162" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="184" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="206" y="132" width="17" height="30" rx="2" fill="var(--muscle)" opacity=".8"/>
+          <rect x="228" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="250" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="272" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="294" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="316" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="338" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="360" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="382" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="404" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="426" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="448" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="470" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="492" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="514" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+          <rect x="536" y="132" width="17" height="30" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".5"/>
+        </g>
+
+        <!-- wiring genes -->
+        <rect x="30" y="204" width="250" height="76" rx="3" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".7"/>
+        <text x="42" y="228" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">SYNAPTIC WEIGHTS</text>
+        <text x="42" y="250" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-3)">the wiring it is born with</text>
+        <text x="42" y="268" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-3)">inherited whole, per neuron</text>
+
+        <rect x="300" y="204" width="250" height="76" rx="3" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".7"/>
+        <text x="312" y="228" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">LEARNING RULES</text>
+        <text x="312" y="250" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-3)">five genes per neuron, incl.</text>
+        <text x="312" y="268" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-3)">whether to learn at all</text>
+      </svg>
+      <figcaption>Structural mutation is a switch flip rather than a rewrite, so growing and
+      losing a part are cheap and reversible. The dormant slots are this simulation's junk DNA,
+      and they are a reservoir of standing variation.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ══════════════════════ PLATE VI ══════════════════════ -->
+  <section class="plate">
+    <div class="plate-head"><span class="plate-num">PLATE VI</span><h2>Two clocks, and a ledger</h2></div>
+    <p>An organism changes on two timescales that never touch. Across generations the genome
+    changes. Within one life the wiring shifts — and <strong>everything learned is thrown
+    away at death</strong>. What evolution can improve is the starting point and the rules for
+    learning, never the learned result.</p>
+
+    <figure>
+      <svg viewBox="0 0 700 360" role="img" aria-label="Two timescales: the genome passes between generations while within-life learned weights are discarded at death; below, the energy ledger of credits and debits">
+        <defs>
+          <marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+          </marker>
+          <marker id="a6r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="var(--muscle)"/>
+          </marker>
+        </defs>
+
+        <text x="30" y="26" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor" opacity=".6">THE TWO CLOCKS</text>
+
+        <rect x="30" y="44" width="130" height="46" rx="3" fill="var(--accent)" opacity=".2" stroke="var(--accent)" stroke-width="1.4"/>
+        <text x="95" y="72" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor" text-anchor="middle">genome</text>
+        <path d="M160 67 L228 67" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#a6)"/>
+        <text x="194" y="56" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink-3)" text-anchor="middle">birth</text>
+
+        <rect x="234" y="44" width="150" height="46" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <text x="309" y="72" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor" text-anchor="middle">working copy</text>
+
+        <path d="M384 67 L452 67" stroke="var(--muscle)" stroke-width="1.6" fill="none" marker-end="url(#a6r)"/>
+        <text x="418" y="56" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--muscle)" text-anchor="middle">learns</text>
+        <rect x="458" y="44" width="150" height="46" rx="3" fill="var(--muscle)" opacity=".16" stroke="var(--muscle)" stroke-width="1.4" stroke-dasharray="5 4"/>
+        <text x="533" y="72" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor" text-anchor="middle">discarded at death</text>
+
+        <path d="M95 90 L95 126 L640 126" stroke="var(--accent)" stroke-width="1.6" fill="none" stroke-dasharray="6 4"/>
+        <path d="M640 126 L640 100" stroke="var(--accent)" stroke-width="1.6" fill="none" marker-end="url(#a6)"/>
+        <text x="360" y="144" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--accent)" text-anchor="middle">only the genome continues — the starting point, and the rules for learning</text>
+
+        <!-- ledger -->
+        <text x="30" y="200" font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor" opacity=".6">THE ENERGY LEDGER</text>
+
+        <text x="30" y="228" font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--energy)">IN</text>
+        <rect x="30" y="238" width="180" height="30" rx="3" fill="var(--energy)" opacity=".25"/>
+        <text x="120" y="258" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="currentColor" text-anchor="middle">food caught</text>
+
+        <text x="260" y="228" font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--muscle)">OUT</text>
+        <rect x="260" y="238" width="126" height="30" rx="3" fill="var(--muscle)" opacity=".25"/>
+        <text x="323" y="258" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="currentColor" text-anchor="middle">muscle work</text>
+        <rect x="392" y="238" width="114" height="30" rx="3" fill="var(--muscle)" opacity=".18"/>
+        <text x="449" y="258" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="currentColor" text-anchor="middle">thrashing</text>
+        <rect x="512" y="238" width="126" height="30" rx="3" fill="var(--muscle)" opacity=".12"/>
+        <text x="575" y="258" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="currentColor" text-anchor="middle">just being heavy</text>
+
+        <!-- reserve bar -->
+        <rect x="30" y="296" width="608" height="20" rx="3" fill="currentColor" opacity=".1"/>
+        <rect x="30" y="296" width="250" height="20" rx="3" fill="var(--tendon)" opacity=".75"/>
+        <line x1="380" y1="290" x2="380" y2="322" stroke="currentColor" stroke-width="1.5" opacity=".6"/>
+        <text x="380" y="340" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink-3)" text-anchor="middle">level it was born with</text>
+        <text x="34" y="288" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--muscle)">0 = death</text>
+      </svg>
+      <figcaption>Muscle work, internal thrashing losses and a basal drain proportional to body
+      mass all debit the same reserve; food credits it; zero ends the life. Nothing here is a
+      penalty subtracted from a score — running out simply stops the organism.</figcaption>
+    </figure>
+  </section>
+
+  <hr class="major">
+
+  <section class="plate">
+    <div class="plate-head"><span class="plate-num">CODA</span><h2>Given, and found</h2></div>
+    <div class="split">
+      <div><h3>Given by hand</h3>
+        <ul>
+          <li>weighted balls and springs</li>
+          <li>gravity and ground friction</li>
+          <li>a neuron and a synapse</li>
+          <li>one signal meaning <em>better</em> or <em>worse</em></li>
+          <li>the ability to sense where food is</li>
+        </ul></div>
+      <div><h3>Found by the creatures</h3>
+        <ul>
+          <li>how many parts, and where</li>
+          <li>which springs become skeleton</li>
+          <li>gait, and the rhythm underneath it</li>
+          <li>steering, with no compass or front</li>
+          <li>whether to learn or hardwire</li>
+          <li>whether control sits central or local</li>
+        </ul></div>
+    </div>
+    <p style="margin-top:22px">When one of them lurches across the grid, that lurch is not a
+    behaviour anybody programmed. It is what survived.</p>
+  </section>
+
+  <hr class="major" style="margin-top:48px">
+  <footer class="meta" style="margin:18px 0 8px; line-height:1.7; text-transform:none; letter-spacing:0;">
+    <p style="margin:0 0 6px"><b>Evolved Locomotion</b> — &lt;ADD YOUR PROJECT URL HERE&gt;</p>
+    <p style="margin:0">This document is licensed under
+      <a href="https://creativecommons.org/licenses/by/4.0/" style="color:var(--accent)">CC BY 4.0</a>:
+      free to share and adapt, for any purpose including commercially, provided the original is
+      credited and changes are indicated. The simulation source files are licensed separately,
+      under the MIT Licence.</p>
+  </footer>
+
+</div>
+</body>
+</html>

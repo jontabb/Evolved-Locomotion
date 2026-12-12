@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<!--
+  EVOLVED LOCOMOTION — an artificial-life simulation
+  Step 3 — metabolism, terrain, the graduation pipeline
+
+  Free to use, share and modify, commercially or otherwise, provided the
+  original is credited. Please credit as:
+
+      Evolved Locomotion — <ADD YOUR PROJECT URL HERE>
+
+  Licensed under the MIT Licence (full text below). The written notes and
+  guides that accompany this file are licensed separately, under Creative
+  Commons Attribution 4.0 International (CC BY 4.0).
+
+  ---------------------------------------------------------------------
+
+  Copyright (c) 2026 The Evolved Locomotion project
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Locomotion Sim — Step 3 (metabolism)</title>
+<style>
+  :root{
+    --bg:#0c0e12; --panel:#13161d; --panel2:#191d26; --line:#252b38;
+    --tx:#dfe4ee; --tx2:#8e97ab; --acc:#6fd3c7; --acc2:#e0a355; --bad:#d8637a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);overflow:hidden;
+       font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  #wrap{display:grid;grid-template-columns:1fr 380px;height:100vh;}
+  #left{display:flex;flex-direction:column;min-width:0;}
+  canvas{display:block;background:#0a0c10;}
+  #sceneWrap{flex:1 1 auto;position:relative;border-bottom:1px solid var(--line);cursor:grab;}
+  #sceneWrap.drag{cursor:grabbing;}
+  #lower{flex:0 0 auto;display:grid;grid-template-columns:minmax(200px,34%) 1fr;height:230px;}
+  #mapWrap{position:relative;border-right:1px solid var(--line);}
+  #popWrap{position:relative;overflow:hidden;}
+  .tag{position:absolute;top:6px;left:8px;font-size:11px;color:var(--tx2);
+       letter-spacing:.08em;text-transform:uppercase;pointer-events:none;}
+  .hint{position:absolute;bottom:6px;right:10px;font-size:10.5px;color:#4b5468;pointer-events:none;}
+  #right{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px 14px 40px;}
+  h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx2);
+     margin:16px 0 8px;border-bottom:1px solid var(--line);padding-bottom:5px;}
+  h2:first-child{margin-top:0;}
+  .row{display:flex;align-items:center;gap:8px;margin:5px 0;}
+  .row label{flex:0 0 132px;color:var(--tx2);font-size:11.5px;}
+  .row input[type=range]{flex:1;min-width:0;accent-color:var(--acc);}
+  .row .val{flex:0 0 46px;text-align:right;font-variant-numeric:tabular-nums;font-size:11.5px;}
+  button{background:var(--panel2);color:var(--tx);border:1px solid var(--line);
+         border-radius:5px;padding:6px 10px;cursor:pointer;font-size:12px;}
+  button:hover{border-color:var(--acc);color:var(--acc);}
+  button.on{background:var(--acc);color:#06110f;border-color:var(--acc);font-weight:600;}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+  td{padding:2px 0;font-size:12px;}
+  td:last-child{text-align:right;color:var(--acc);}
+  td.k{color:var(--tx2);}
+  .chart{width:100%;height:70px;display:block;margin:2px 0 8px;background:var(--panel2);
+         border:1px solid var(--line);border-radius:4px;}
+  .cl{font-size:10.5px;color:var(--tx2);margin-top:6px;letter-spacing:.05em;text-transform:uppercase;}
+  #assay{font-size:11.5px;color:var(--tx2);white-space:pre-wrap;background:var(--panel2);
+         border:1px solid var(--line);border-radius:4px;padding:8px;min-height:40px;line-height:1.5;}
+  #assay b{color:var(--acc);font-weight:600;}
+  .note{font-size:11px;color:var(--tx2);line-height:1.55;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="left">
+    <div id="sceneWrap">
+      <canvas id="scene"></canvas>
+      <div class="tag" id="sceneTag">champion</div>
+      <div class="hint">drag to orbit · scroll to zoom</div>
+    </div>
+    <div id="lower">
+      <div id="mapWrap"><canvas id="map"></canvas><div class="tag">track — elite lineage</div></div>
+      <div id="popWrap"><canvas id="pop"></canvas></div>
+    </div>
+  </div>
+  <div id="right">
+    <h2>run</h2>
+    <div class="btns">
+      <button id="bWatch" class="on">watch</button>
+      <button id="bFast">fast</button>
+      <button id="bTurbo">turbo</button>
+      <button id="bPause">pause</button>
+      <button id="bReset">restart</button>
+    </div>
+    <div class="btns">
+      <span style="font-size:11px;color:var(--tx2);align-self:center;margin-right:2px;">camera</span>
+      <button id="bFolE" class="on">follow elite</button>
+      <button id="bFolB">follow leader</button>
+      <button id="bView">reset view</button>
+    </div>
+    <div class="btns">
+      <span style="font-size:11px;color:var(--tx2);align-self:center;margin-right:2px;">state</span>
+      <button id="bSave">save run</button>
+      <button id="bLoad">load run</button>
+      <input type="file" id="fLoad" accept=".json" style="display:none">
+    </div>
+    <table>
+      <tr><td class="k">generation</td><td id="mGen">0</td></tr>
+      <tr><td class="k">life tick</td><td id="mTick">0</td></tr>
+      <tr><td class="k">best fitness</td><td id="mBest">—</td></tr>
+      <tr><td class="k">mean fitness</td><td id="mMean">—</td></tr>
+      <tr><td class="k">best prey taken</td><td id="mEat">—</td></tr>
+      <tr><td class="k">mean turning / life</td><td id="mTurn">—</td></tr>
+      <tr><td class="k">mean lifespan</td><td id="mLife">—</td></tr>
+      <tr><td class="k">alive now</td><td id="mAlive">—</td></tr>
+    </table>
+
+    <h2>world</h2>
+    <div class="row"><label>population</label><input type="range" id="sPop" min="16" max="80" step="8" value="40"><span class="val" id="vPop">40</span></div>
+    <div class="row"><label title="reserves per unit body mass at birth">starting energy</label><input type="range" id="sStartE" min="20" max="300" step="10" value="100"><span class="val" id="vStartE">100</span></div>
+    <div class="row"><label title="energy gained from one prey">food value</label><input type="range" id="sFoodE" min="0" max="900" step="10" value="350"><span class="val" id="vFoodE">350</span></div>
+    <div class="row"><label title="upkeep per unit mass per second, paid whether it moves or not">basal drain</label><input type="range" id="sBasal" min="0" max="12" step="0.25" value="3.5"><span class="val" id="vBasal">3.50</span></div>
+    <div class="row"><label title="price of actuator work and internal damping loss">work cost</label><input type="range" id="sWork" min="0" max="0.1" step="0.002" value="0.008"><span class="val" id="vWork">0.008</span></div>
+    <div class="row"><label title="safety rail only; a fed organism can reach it">lifetime cap</label><input type="range" id="sLifeCap" min="600" max="9000" step="200" value="2400"><span class="val" id="vLifeCap">2400</span></div>
+    <div class="row"><label title="each life draws a distance in 0.6–1.8× this, at a random bearing">prey distance</label><input type="range" id="sBait" min="1.5" max="12" step="0.5" value="3.5"><span class="val" id="vBait">3.5</span></div>
+    <div class="row"><label title="how many prey are present at once — raises encounter rate without changing any cost">prey density</label><input type="range" id="sPreyN" min="1" max="10" step="1" value="5"><span class="val" id="vPreyN">5</span></div>
+    <div class="row"><label title="how fast prey runs once the organism is close">prey speed</label><input type="range" id="sPrey" min="0" max="1.5" step="0.05" value="0.25"><span class="val" id="vPrey">0.25</span></div>
+    <div class="row"><label>gravity</label><input type="range" id="sGrav" min="0" max="20" step="0.5" value="9.8"><span class="val" id="vGrav">9.8</span></div>
+    <div class="row"><label title="0 is the flat plane; raising it makes footing uneven, so a rigid tripod starts to tip">terrain roughness</label><input type="range" id="sRough" min="0" max="0.6" step="0.02" value="0"><span class="val" id="vRough">0.00</span></div>
+
+    <h2>evolution</h2>
+    <div class="row"><label>mutation rate</label><input type="range" id="sMut" min="0" max="0.5" step="0.01" value="0.12"><span class="val" id="vMut">0.12</span></div>
+    <div class="row"><label>mutation size</label><input type="range" id="sMutS" min="0.02" max="0.6" step="0.02" value="0.18"><span class="val" id="vMutS">0.18</span></div>
+    <div class="row"><label>structural rate</label><input type="range" id="sStruct" min="0" max="0.4" step="0.01" value="0.10"><span class="val" id="vStruct">0.10</span></div>
+    <div class="row"><label>plasticity allowed</label><input type="range" id="sPlast" min="0" max="1" step="1" value="1"><span class="val" id="vPlast">on</span></div>
+
+    <h2>trajectories</h2>
+    <div class="cl">fitness — best (teal) / mean (amber) · red line = world changed</div>
+    <canvas class="chart" id="cFit"></canvas>
+    <div class="cl">plasticity |η| — mean of population</div>
+    <canvas class="chart" id="cEta"></canvas>
+    <div class="cl">morphology — nodes (teal) / actuated springs (amber)</div>
+    <canvas class="chart" id="cMorph"></canvas>
+    <div class="cl">turning — radians of heading change per life</div>
+    <canvas class="chart" id="cTurn"></canvas>
+    <div class="cl">lifespan — mean seconds survived before starving</div>
+    <canvas class="chart" id="cLife"></canvas>
+
+    <h2>graduation</h2>
+    <div class="note" id="gradLine" style="margin-bottom:6px;">0 / 40 graduates</div>
+    <div class="btns">
+      <button id="bGradExp">export graduates</button>
+      <button id="bGradImp">import graduates</button>
+      <button id="bGradClr">clear</button>
+      <input type="file" id="fGrad" accept=".json" style="display:none">
+    </div>
+    <div class="note">Gate: <b>did not starve</b> — reached the lifetime cap alive in 3 of 5 independent worlds. No formula, nothing to maximise. Pool founders across several seeds by importing an earlier file before exporting again.</div>
+
+    <h2>assays</h2>
+    <div class="btns">
+      <button id="bTurnA">bearing sweep</button>
+      <button id="bDecer">decerebrate</button>
+      <button id="bCurve">learning curve</button>
+      <button id="bAbl">ablate plasticity</button>
+      <button id="bNovel">novel regime</button>
+      <button id="bDump">dump champion</button>
+    </div>
+    <div id="assay">The bearing sweep is the assay that matters for this step. It drops the prey at twelve compass bearings around the organism and measures capture at each. A body that can only travel one way scores on a narrow arc; a body that steers scores all the way round.</div>
+
+    <h2>what changed from step 1</h2>
+    <div class="note">
+      <b>Three dimensions.</b> Springs, gravity and the ground plane generalised directly; turning is not a feature, it is just what two horizontal axes make available.<br><br>
+      <b>Load-dependent Coulomb friction.</b> A foot's grip is now capped at μ × the normal impulse it is actually carrying, so a node must bear weight to anchor. Grazing contact no longer brakes like a clamp.<br><br>
+      <b>No body frame, no head.</b> Direction is sensed per spring, as the alignment between that spring's own axis and the bearing to the prey. It is frame-free and purely local — nothing in the code decides which end is the front.<br><br>
+      <b>Two levels, with afferents.</b> Each spring has a local interneuron that sees only its own patch — that spring's strain and prey-alignment, ground contact at its two ends, reward — and it reports upward. The hidden pool sees no raw receptors at all, only these processed local signals plus the global channels, and sends descending drive back down. Silence the hidden pool with <i>decerebrate</i> and every reflex loop keeps running: whether behaviour survives that is a measurement, not an assumption.<br><br>
+      <b>Prey, not bait.</b> It runs when approached, and each life draws a fresh distance and bearing, so a gait fitted to one range and one direction no longer scores.
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+//=============================================================================
+// STEP 2 — 3D. Everything in step 1 that was written as (x,y) is now (x,y,z)
+// with y up and the ground at y=0. Turning is not implemented anywhere; it is
+// simply available once there are two horizontal axes to move along.
+//=============================================================================
+const MAXN = 12, MAXS = 24, NH = 8;
+const NGLOB = 5;             // bias, proximity, speed, contact fraction, reward
+
+// ---- state vector layout -------------------------------------------------
+// Frame-free sensing: there is no "forward". Each spring reports its own strain
+// and its own alignment with the bearing to the prey, both intrinsic geometric
+// quantities. Nothing here declares a head, so a body plan is free to steer
+// with any part of itself.
+const COL_STRAIN  = NGLOB;
+const COL_ALIGN   = COL_STRAIN + MAXS;
+const COL_CONTACT = COL_ALIGN  + MAXS;
+const COL_LOC     = COL_CONTACT+ MAXN;   // local (ganglionic) interneuron per spring
+const COL_HID     = COL_LOC    + MAXS;
+const COL_OUT     = COL_HID    + NH;
+const C           = COL_OUT    + MAXS;
+const ROW_HID = 0, ROW_LOC = NH, ROW_OUT = NH + MAXS, P = NH + MAXS + MAXS;
+
+// ---- Two levels, with restricted connectivity ------------------------------
+// LOCAL (one interneuron per spring) sees only its own patch of body: that
+// spring's strain and prey-alignment, ground contact at its two endpoints,
+// reward, its own previous activation, an efference copy of its own motor
+// output, and descending signals from the hidden pool.
+// MOTOR (one per spring) sees the same local patch plus descending signals.
+// HIDDEN — the "brain" — sees the global interoceptive channels, its own
+// recurrence, and the LOCAL activations ascending from every spring. It does
+// NOT see raw receptors: afferent signal reaches it already processed, which
+// is both the biological arrangement and what makes decerebration meaningful.
+// Silencing the hidden pool leaves every local reflex loop intact and running.
+
+const DT = 1/240, SUBSTEPS = 4, RESTITUTION = 0.05;
+const EAT_R = 0.5, FLEE_R = 3.0, MAXPREY = 10;
+const FPMAX = 130, FP_TTL = 2.2, FP_EVERY = 8;   // footprint ring buffer, seconds to fade
+let simTick = 0;                  // monotonic, so footprint age needs no per-tick work
+let EPOCH_TICKS = 220;   // now a fixed interval, independent of lifespan   // prey relocates to a fresh bearing this often
+
+// ---- terrain -------------------------------------------------------------
+// A smooth analytic height field, so there is nothing to store and the surface
+// normal is exact rather than sampled. rough = 0 returns the flat plane exactly,
+// which keeps every earlier result reproducible.
+function terrainH(x,z,R){
+  if(R<=0) return 0;
+  return R*(0.6*Math.sin(0.9*x)*Math.cos(0.8*z) + 0.4*Math.sin(1.7*z+1.3)*Math.cos(1.5*x-0.7));
+}
+const NRM=new Float64Array(3);
+function terrainN(x,z,R,o){
+  if(R<=0){ o[0]=0;o[1]=1;o[2]=0; return; }
+  const dx=R*(0.54*Math.cos(0.9*x)*Math.cos(0.8*z) - 0.6*Math.sin(1.7*z+1.3)*Math.sin(1.5*x-0.7));
+  const dz=R*(-0.48*Math.sin(0.9*x)*Math.sin(0.8*z) + 0.68*Math.cos(1.7*z+1.3)*Math.cos(1.5*x-0.7));
+  const l=Math.hypot(dx,1,dz);
+  o[0]=-dx/l; o[1]=1/l; o[2]=-dz/l;
+}
+
+let seed = 12345;
+function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
+function rn(){ return rnd()*2-1; }
+function gauss(){ return (rnd()+rnd()+rnd()+rnd()-2)*1.2; }
+const clamp=(v,a,b)=> v<a?a:(v>b?b:v);
+const lerp =(a,b,t)=> a+(b-a)*t;
+
+//=============================================================================
+// GENOME
+//=============================================================================
+function emptyGenome(){
+  return {
+    nAct:new Uint8Array(MAXN),
+    nx:new Float32Array(MAXN), ny:new Float32Array(MAXN), nz:new Float32Array(MAXN),
+    nm:new Float32Array(MAXN),          // mass
+    nf:new Float32Array(MAXN),          // Coulomb μ  (dimensionless, now)
+    sAct:new Uint8Array(MAXS),
+    si:new Int32Array(MAXS), sj:new Int32Array(MAXS),
+    sk:new Float32Array(MAXS), sd:new Float32Array(MAXS),
+    sr:new Float32Array(MAXS), sa:new Float32Array(MAXS),
+    W:new Float32Array(P*C),
+    eta:new Float32Array(P), pA:new Float32Array(P), pB:new Float32Array(P),
+    pC:new Float32Array(P),  pD:new Float32Array(P),
+  };
+}
+function randomGenome(){
+  const g=emptyGenome();
+  for(let i=0;i<MAXN;i++){
+    g.nx[i]=rn()*0.6; g.ny[i]=0.15+rnd()*0.7; g.nz[i]=rn()*0.6;
+    g.nm[i]=0.6+rnd()*1.2;
+    g.nf[i]=0.05+rnd()*1.1;
+  }
+  for(let s=0;s<MAXS;s++){
+    g.si[s]=(rnd()*MAXN)|0; g.sj[s]=(rnd()*MAXN)|0;
+    g.sk[s]=60+rnd()*400; g.sd[s]=0.6+rnd()*4;
+    g.sr[s]=0.85+rnd()*0.3; g.sa[s]=rn()*0.45;
+  }
+  for(let i=0;i<P*C;i++) g.W[i]=gauss()*0.7;
+  for(let p=0;p<P;p++){
+    g.eta[p]=rnd()*0.06;
+    g.pA[p]=rn()*0.8; g.pB[p]=rn()*0.4; g.pC[p]=rn()*0.4; g.pD[p]=rnd()*0.5;
+  }
+  const n=4+((rnd()*3)|0);
+  for(let i=0;i<n;i++) g.nAct[i]=1;
+  let s=0;
+  for(let i=0;i<n&&s<MAXS;i++)
+    for(let j=i+1;j<n&&s<MAXS;j++)
+      if(j===i+1||rnd()<0.65){ g.sAct[s]=1; g.si[s]=i; g.sj[s]=j; s++; }
+  return g;
+}
+function cloneGenome(g){ const o=emptyGenome(); for(const k in o) o[k].set(g[k]); return o; }
+
+function crossover(a,b){
+  const g=emptyGenome();
+  for(let i=0;i<MAXN;i++){ const p=rnd()<0.5?a:b;
+    g.nAct[i]=p.nAct[i]; g.nx[i]=p.nx[i]; g.ny[i]=p.ny[i]; g.nz[i]=p.nz[i];
+    g.nm[i]=p.nm[i]; g.nf[i]=p.nf[i]; }
+  for(let s=0;s<MAXS;s++){ const p=rnd()<0.5?a:b;
+    g.sAct[s]=p.sAct[s]; g.si[s]=p.si[s]; g.sj[s]=p.sj[s];
+    g.sk[s]=p.sk[s]; g.sd[s]=p.sd[s]; g.sr[s]=p.sr[s]; g.sa[s]=p.sa[s]; }
+  for(let r=0;r<P;r++){ const p=rnd()<0.5?a:b;
+    for(let c=0;c<C;c++) g.W[r*C+c]=p.W[r*C+c];
+    g.eta[r]=p.eta[r]; g.pA[r]=p.pA[r]; g.pB[r]=p.pB[r]; g.pC[r]=p.pC[r]; g.pD[r]=p.pD[r]; }
+  return g;
+}
+function countN(g){ let c=0; for(let i=0;i<MAXN;i++) c+=g.nAct[i]; return c; }
+
+function mutate(g,rate,size,structRate){
+  const m=(v)=> rnd()<rate ? v+gauss()*size : v;
+  for(let i=0;i<MAXN;i++){
+    g.nx[i]=clamp(m(g.nx[i]),-1.4,1.4);
+    g.ny[i]=clamp(m(g.ny[i]),0.05,1.6);
+    g.nz[i]=clamp(m(g.nz[i]),-1.4,1.4);
+    if(rnd()<rate) g.nm[i]=clamp(g.nm[i]*(1+gauss()*size*0.5),0.3,3.0);
+    g.nf[i]=clamp(m(g.nf[i]),0.01,1.6);
+  }
+  for(let s=0;s<MAXS;s++){
+    if(rnd()<rate) g.sk[s]=clamp(g.sk[s]*(1+gauss()*size*0.6),30,700);
+    g.sd[s]=clamp(m(g.sd[s]),0.2,8);
+    if(rnd()<rate) g.sr[s]=clamp(g.sr[s]+gauss()*size*0.3,0.7,1.35);
+    g.sa[s]=clamp(m(g.sa[s]),-0.6,0.6);        // can cross zero: muscle ⇄ bone
+  }
+  const wr=rate*0.7;
+  for(let i=0;i<P*C;i++) if(rnd()<wr) g.W[i]=clamp(g.W[i]+gauss()*size*1.2,-4,4);
+  for(let p=0;p<P;p++){
+    if(rnd()<rate) g.eta[p]=clamp(g.eta[p]+gauss()*size*0.05,0,0.35);
+    if(rnd()<rate) g.pA[p]=clamp(g.pA[p]+gauss()*size,-2,2);
+    if(rnd()<rate) g.pB[p]=clamp(g.pB[p]+gauss()*size,-2,2);
+    if(rnd()<rate) g.pC[p]=clamp(g.pC[p]+gauss()*size,-2,2);
+    if(rnd()<rate) g.pD[p]=clamp(g.pD[p]+gauss()*size*0.5,-0.2,1.5);
+  }
+  if(rnd()<structRate){
+    const i=(rnd()*MAXN)|0;
+    if(g.nAct[i]){ if(countN(g)>3) g.nAct[i]=0; }
+    else { g.nAct[i]=1; g.nx[i]=rn()*0.8; g.ny[i]=0.1+rnd()*0.8; g.nz[i]=rn()*0.8; }
+  }
+  if(rnd()<structRate){
+    const s=(rnd()*MAXS)|0;
+    if(g.sAct[s]) g.sAct[s]=0;
+    else{
+      const act=[]; for(let i=0;i<MAXN;i++) if(g.nAct[i]) act.push(i);
+      if(act.length>1){
+        const i=act[(rnd()*act.length)|0], j=act[(rnd()*act.length)|0];
+        if(i!==j){ g.sAct[s]=1; g.si[s]=i; g.sj[s]=j; }
+      }
+    }
+  }
+  if(rnd()<structRate){
+    const act=[]; for(let i=0;i<MAXN;i++) if(g.nAct[i]) act.push(i);
+    const s=(rnd()*MAXS)|0;
+    if(g.sAct[s]&&act.length>1){
+      const nn=act[(rnd()*act.length)|0];
+      if(rnd()<0.5){ if(nn!==g.sj[s]) g.si[s]=nn; } else { if(nn!==g.si[s]) g.sj[s]=nn; }
+    }
+  }
+  return g;
+}
+
+//=============================================================================
+// BODY
+//=============================================================================
+function makeBody(g){
+  return { g,
+    px:new Float32Array(MAXN), py:new Float32Array(MAXN), pz:new Float32Array(MAXN),
+    vx:new Float32Array(MAXN), vy:new Float32Array(MAXN), vz:new Float32Array(MAXN),
+    L0:new Float32Array(MAXS), Lt:new Float32Array(MAXS), Lc:new Float32Array(MAXS),
+    ax:new Float32Array(MAXS), az:new Float32Array(MAXS),   // spring horizontal axis
+    contact:new Uint8Array(MAXN),
+    nodes:[], springs:[], rows:new Int32Array(P), rowCols:[], nRows:0,
+    st:new Float32Array(C), w:new Float32Array(P*C),
+    preyX:new Float32Array(MAXPREY), preyZ:new Float32Array(MAXPREY),
+    preyH:new Float32Array(MAXPREY), minDk:new Float32Array(MAXPREY), nPrey:0, tgt:0,
+    baitX:0, baitZ:0,                 // the currently targeted prey, mirrored for drawing
+    comX:0, comY:0, comZ:0, comVX:0, comVZ:0,
+    prevD:0, minD:0, epoch:0, reward:0, eaten:0, progress:0, fit:0,
+    dead:false, exploded:false,
+    E:0, E0:0, mass:0, wAct:0, wDamp:0, workTotal:0, dist:0, lifespan:0,
+    LtPrev:new Float32Array(MAXS),
+    heading:0, turnTotal:0, trail:null, decerebrate:false,
+    cam:{x:0,y:0,z:0,r:0.6,init:false},
+    fp:new Float32Array(FPMAX*4), fpN:0, fpUsed:0, fpLast:new Float32Array(MAXN),
+    epochCap:new Float64Array(8),
+  };
+}
+function compile(b){
+  const g=b.g;
+  b.nodes.length=0; b.springs.length=0;
+  for(let s=0;s<MAXS;s++)
+    if(g.sAct[s]&&g.nAct[g.si[s]]&&g.nAct[g.sj[s]]&&g.si[s]!==g.sj[s]) b.springs.push(s);
+  // a node with no spring is not part of the body (step-1 bug: it became a free
+  // particle that still contributed mass to the centre of mass)
+  const used=new Uint8Array(MAXN);
+  for(const s of b.springs){ used[g.si[s]]=1; used[g.sj[s]]=1; }
+  for(let i=0;i<MAXN;i++) if(g.nAct[i]&&used[i]) b.nodes.push(i);
+
+  const rows=[], rowCols=[];
+  const HIDCOLS=[]; for(let h=0;h<NH;h++) HIDCOLS.push(COL_HID+h);
+
+  // hidden: globals + ascending local activations + own recurrence
+  const ascend=[]; for(const s of b.springs) ascend.push(COL_LOC+s);
+  for(let h=0;h<NH;h++){
+    const c=[]; for(let k=0;k<NGLOB;k++) c.push(k);
+    for(const a of ascend) c.push(a);
+    for(const hh of HIDCOLS) c.push(hh);
+    rows.push(ROW_HID+h); rowCols.push(Int32Array.from(c));
+  }
+  // local interneuron: its own patch, plus descending
+  for(const s of b.springs){
+    const i=g.si[s], j=g.sj[s];
+    const c=[0,4, COL_STRAIN+s, COL_ALIGN+s, COL_CONTACT+i, COL_CONTACT+j, COL_LOC+s, COL_OUT+s];
+    for(const hh of HIDCOLS) c.push(hh);
+    rows.push(ROW_LOC+s); rowCols.push(Int32Array.from(c));
+  }
+  // motor neuron: same patch, its local interneuron, plus descending
+  for(const s of b.springs){
+    const i=g.si[s], j=g.sj[s];
+    const c=[0, COL_STRAIN+s, COL_ALIGN+s, COL_CONTACT+i, COL_CONTACT+j, COL_LOC+s, COL_OUT+s];
+    for(const hh of HIDCOLS) c.push(hh);
+    rows.push(ROW_OUT+s); rowCols.push(Int32Array.from(c));
+  }
+  b.rows=Int32Array.from(rows); b.rowCols=rowCols; b.nRows=rows.length;
+}
+// One prey item, dropped at a fresh bearing and range. With several present at
+// once the organism always has targets in different directions, so variety comes
+// from the field itself rather than from relocating a lone target on a timer.
+function placePrey(b,cfg,k,fromX,fromZ){
+  const ang=rnd()*6.2831853;
+  const dist=cfg.baitDist*(0.8+rnd()*0.6);
+  b.preyX[k]=fromX+Math.cos(ang)*dist;
+  b.preyZ[k]=fromZ+Math.sin(ang)*dist;
+  b.preyH[k]=rnd()*6.2831853;
+  b.minDk[k]=Math.hypot(b.preyX[k]-fromX, b.preyZ[k]-fromZ);   // its own personal best
+}
+function spawnPrey(b,cfg,fromX,fromZ){
+  b.nPrey=Math.max(1,Math.min(MAXPREY, cfg.preyCount|0));
+  for(let k=0;k<b.nPrey;k++) placePrey(b,cfg,k,fromX,fromZ);
+  retarget(b);
+}
+// The organism senses whichever prey is nearest. Nothing chooses for it; nearest
+// is simply what a local gradient would give.
+function retarget(b){
+  let best=0,bd=1e18;
+  for(let k=0;k<b.nPrey;k++){
+    const dx=b.preyX[k]-b.comX, dz=b.preyZ[k]-b.comZ, d=dx*dx+dz*dz;
+    if(d<bd){ bd=d; best=k; }
+  }
+  b.tgt=best; b.baitX=b.preyX[best]; b.baitZ=b.preyZ[best];
+  return Math.sqrt(bd);
+}
+function resetBody(b,cfg){
+  const g=b.g; compile(b);
+  if(b.nodes.length<2){ b.dead=true; b.exploded=true; b.fit=-1000; return; }
+  let minY=1e9;
+  for(const i of b.nodes) minY=Math.min(minY,g.ny[i]);
+  for(const i of b.nodes){
+    b.px[i]=g.nx[i]; b.py[i]=g.ny[i]-minY+0.06; b.pz[i]=g.nz[i];
+    b.vx[i]=b.vy[i]=b.vz[i]=0; b.contact[i]=0;
+  }
+  {                                        // settle the body onto the surface
+    const R=cfg.rough||0;
+    let minC=1e9;
+    for(const i of b.nodes) minC=Math.min(minC, b.py[i]-terrainH(b.px[i],b.pz[i],R));
+    const lift=0.06-minC;
+    for(const i of b.nodes) b.py[i]+=lift;
+  }
+  for(const s of b.springs){
+    const i=g.si[s], j=g.sj[s];
+    const d=Math.max(0.05,Math.hypot(b.px[i]-b.px[j],b.py[i]-b.py[j],b.pz[i]-b.pz[j]));
+    b.L0[s]=d*g.sr[s]; b.Lt[s]=b.L0[s]; b.Lc[s]=d;
+  }
+  b.st.fill(0); b.w.set(g.W);
+  updateCOM(b);
+  spawnPrey(b,cfg,b.comX,b.comZ);
+  b.prevD=retarget(b); b.minD=b.minDk[b.tgt]; b.epoch=0;
+  b.reward=0; b.eaten=0; b.progress=0; b.fit=0; b.dead=false; b.exploded=false;
+  b.mass=0; for(const i of b.nodes) b.mass+=g.nm[i];
+  b.E0 = cfg.startE*b.mass;          // reserves scale with body size, as does basal drain,
+  b.E  = b.E0;                       // so size is not penalised at rest — only when it works
+  b.wAct=0; b.wDamp=0; b.workTotal=0; b.dist=0; b.lifespan=0;
+  for(const s2 of b.springs) b.LtPrev[s2]=b.Lt[s2];
+  b.heading=0; b.turnTotal=0; b.cam.init=false; b.fpN=0; b.fpUsed=0; b.epochCap.fill(0);
+}
+function updateCOM(b){
+  const g=b.g; let mx=0,my=0,mz=0,vx=0,vz=0,mt=0;
+  for(const i of b.nodes){ const m=g.nm[i];
+    mx+=b.px[i]*m; my+=b.py[i]*m; mz+=b.pz[i]*m; vx+=b.vx[i]*m; vz+=b.vz[i]*m; mt+=m; }
+  if(mt<=0){ b.dead=true; return; }
+  b.comX=mx/mt; b.comY=my/mt; b.comZ=mz/mt; b.comVX=vx/mt; b.comVZ=vz/mt;
+}
+
+//=============================================================================
+// CONTROLLER
+//=============================================================================
+const thinkBuf=new Float32Array(P);
+function think(b,plasticOn){
+  const g=b.g, st=b.st, w=b.w;
+  const dx=b.baitX-b.comX, dz=b.baitZ-b.comZ;
+  const dist=Math.hypot(dx,dz)||1e-6;
+  const ux=dx/dist, uz=dz/dist;
+
+  st[0]=1;
+  st[1]=Math.exp(-dist/4)*2-1;
+  st[2]=clamp(Math.hypot(b.comVX,b.comVZ),0,2)-1;
+  let ct=0; for(const i of b.nodes) ct+=b.contact[i];
+  st[3]=b.nodes.length? 2*ct/b.nodes.length-1 : -1;
+  st[4]=b.reward;
+  for(const s of b.springs){
+    st[COL_STRAIN+s]=clamp((b.Lc[s]/b.L0[s]-1)*3,-1,1);
+    st[COL_ALIGN +s]=clamp(b.ax[s]*ux + b.az[s]*uz,-1,1);
+  }
+  for(const i of b.nodes) st[COL_CONTACT+i]=b.contact[i]?1:-1;
+
+  const nR=b.nRows,rows=b.rows,rc=b.rowCols,out=thinkBuf;
+  for(let ri=0;ri<nR;ri++){
+    const r=rows[ri],base=r*C,cols=rc[ri],n=cols.length; let sum=0;
+    for(let ci=0;ci<n;ci++){ const c=cols[ci]; sum+=w[base+c]*st[c]; }
+    out[r]=Math.tanh(sum);
+  }
+  // Δw = η·[ r·(A·pre·post + B·pre + C·post) + D·(W₀ − w) ]
+  if(plasticOn){
+    const r_=b.reward, W0=g.W, hebbOn=r_!==0;
+    for(let ri=0;ri<nR;ri++){
+      const r=rows[ri],eta=g.eta[r];
+      if(eta<1e-4) continue;
+      const base=r*C,post=out[r],cols=rc[ri],n=cols.length;
+      const A=g.pA[r],B=g.pB[r],Cc=g.pC[r],D=g.pD[r];
+      for(let ci=0;ci<n;ci++){
+        const c=cols[ci],pre=st[c],idx=base+c,wv=w[idx];
+        let d=D*(W0[idx]-wv);
+        if(hebbOn) d+=r_*(A*pre*post+B*pre+Cc*post);
+        const v=wv+eta*d;
+        w[idx]= v>4?4:(v<-4?-4:v);
+      }
+    }
+  }
+  // decerebration silences the hidden pool: no descending drive, no central
+  // recurrence. Local reflex loops keep running untouched.
+  const brainOff = b.decerebrate;
+  for(let h=0;h<NH;h++) st[COL_HID+h]= brainOff ? 0 : out[ROW_HID+h];
+  for(const s of b.springs) st[COL_LOC+s]=out[ROW_LOC+s];
+  for(const s of b.springs){
+    const o=out[ROW_OUT+s];
+    st[COL_OUT+s]=o;
+    const prev=b.Lt[s];
+    b.Lt[s]=b.L0[s]*(1+g.sa[s]*o);
+    // Actuator work: the muscle changes its commanded length while carrying load.
+    // force × distance, so shortening hard against tension is expensive and
+    // holding a command steady is not. This is what makes moving a heavy limb
+    // cost what it should — the old penalty charged only for displacement from
+    // rest and was blind to how much mass was being thrown around.
+    b.wAct += Math.abs(g.sk[s]*(b.Lc[s]-prev)) * Math.abs(b.Lt[s]-prev);
+  }
+}
+
+//=============================================================================
+// PHYSICS — 3D, with load-dependent Coulomb friction at the ground.
+//
+// Friction is now capped by the normal impulse the node is actually carrying:
+//   J_n = m·max(0,−v_y)·(1+e)   [the landing impulse]
+//       + m·g·dt                [weight it holds up while resting]
+//   |Δv_tangential| ≤ μ·J_n / m ,  and never more than the tangential speed.
+// So a foot must bear weight to grip. Step 1 multiplied tangential velocity by
+// (1−μ) on any contact at all, which let a node barely grazing the ground brake
+// as hard as one carrying the whole body.
+//=============================================================================
+function physics(b,cfg){
+  const g=b.g, grav=cfg.grav, rough=cfg.rough||0;
+  for(let sub=0;sub<SUBSTEPS;sub++){
+    for(const s of b.springs){
+      const i=g.si[s],j=g.sj[s];
+      let dx=b.px[j]-b.px[i], dy=b.py[j]-b.py[i], dz=b.pz[j]-b.pz[i];
+      let d=Math.hypot(dx,dy,dz);
+      if(d<1e-4){ d=1e-4; dx=1e-4; dy=0; dz=0; }
+      b.Lc[s]=d;
+      const ux=dx/d, uy=dy/d, uz=dz/d;
+      b.ax[s]=ux; b.az[s]=uz;               // horizontal components of the axis
+      const rv=(b.vx[j]-b.vx[i])*ux + (b.vy[j]-b.vy[i])*uy + (b.vz[j]-b.vz[i])*uz;
+      const f=g.sk[s]*(d-b.Lt[s]) + g.sd[s]*rv;
+      b.wDamp += g.sd[s]*rv*rv*DT;      // internal viscous loss: real energy, gone as heat
+      const mi=g.nm[i], mj=g.nm[j];
+      b.vx[i]+=f*ux/mi*DT; b.vy[i]+=f*uy/mi*DT; b.vz[i]+=f*uz/mi*DT;
+      b.vx[j]-=f*ux/mj*DT; b.vy[j]-=f*uy/mj*DT; b.vz[j]-=f*uz/mj*DT;
+    }
+    for(const i of b.nodes){
+      const m=g.nm[i];
+      b.vy[i]-=grav*DT;
+      b.vx[i]*=0.9995; b.vy[i]*=0.9995; b.vz[i]*=0.9995;
+      b.px[i]+=b.vx[i]*DT; b.py[i]+=b.vy[i]*DT; b.pz[i]+=b.vz[i]*DT;
+
+      const gh = rough>0 ? terrainH(b.px[i],b.pz[i],rough) : 0;
+      if(b.py[i] < gh+0.03){
+        const wasDown=b.contact[i];
+        b.py[i]=gh+0.03;
+        // Drop a print on touchdown, and keep dropping while contact persists.
+        // A stepping gait leaves discrete prints; a dragging one leaves a smear.
+        if(!wasDown || simTick-b.fpLast[i] > FP_EVERY){
+          const k=(b.fpN%FPMAX)*4;
+          b.fp[k]=b.px[i]; b.fp[k+1]=b.pz[i]; b.fp[k+2]=simTick; b.fp[k+3]=g.nf[i];
+          b.fpN++; if(b.fpUsed<FPMAX) b.fpUsed++;
+          b.fpLast[i]=simTick;
+        }
+        terrainN(b.px[i],b.pz[i],rough,NRM);
+        const nx=NRM[0], ny=NRM[1], nz=NRM[2];
+        let vn = b.vx[i]*nx + b.vy[i]*ny + b.vz[i]*nz;
+        // Normal impulse the node actually carries: landing impulse plus the
+        // component of its weight the surface holds up. On a slope only cos(tilt)
+        // of the weight bears on the surface, so grip falls away as the ground
+        // steepens — which is what makes a slope possible to slide down.
+        let Jn = m*grav*DT*ny;
+        if(vn<0){
+          Jn += m*(-vn)*(1+RESTITUTION);
+          const imp = -(1+RESTITUTION)*vn;
+          b.vx[i]+=imp*nx; b.vy[i]+=imp*ny; b.vz[i]+=imp*nz;
+          vn = b.vx[i]*nx + b.vy[i]*ny + b.vz[i]*nz;
+        }
+        const tx=b.vx[i]-vn*nx, ty=b.vy[i]-vn*ny, tz=b.vz[i]-vn*nz;
+        const vt=Math.hypot(tx,ty,tz);
+        if(vt>1e-9){
+          const dvMax=g.nf[i]*Jn/m;                      // Coulomb cap
+          const dv = dvMax<vt ? dvMax : vt;              // static friction when it can hold
+          const k=(vt-dv)/vt;
+          b.vx[i]=vn*nx+tx*k; b.vy[i]=vn*ny+ty*k; b.vz[i]=vn*nz+tz*k;
+        }
+        b.contact[i]=1;
+      } else b.contact[i]=0;
+
+      if(!isFinite(b.px[i])||!isFinite(b.py[i])||!isFinite(b.pz[i])||
+         Math.abs(b.vx[i])>200||Math.abs(b.vy[i])>200||Math.abs(b.vz[i])>200){
+        b.dead=true; b.exploded=true; return;
+      }
+    }
+  }
+}
+
+//=============================================================================
+// ONE CONTROL TICK
+//=============================================================================
+function tickBody(b,cfg,tick){
+  if(b.dead) return;
+  updateCOM(b); if(b.dead) return;
+  think(b,cfg.plastic);
+  physics(b,cfg); if(b.dead) return;
+  const pvx=b.comVX, pvz=b.comVZ;
+  updateCOM(b);
+
+  // every prey item wanders, and runs once the organism is inside its flight radius
+  for(let k=0;k<b.nPrey;k++){
+    const dx=b.preyX[k]-b.comX, dz=b.preyZ[k]-b.comZ;
+    const dk=Math.hypot(dx,dz)||1e-6;
+    b.preyH[k]+=rn()*0.06;
+    let hx=Math.cos(b.preyH[k]), hz=Math.sin(b.preyH[k]);
+    let sp=cfg.preySpeed*0.10;
+    if(dk<FLEE_R){
+      const t=1-dk/FLEE_R;
+      hx=lerp(hx,dx/dk,t); hz=lerp(hz,dz/dk,t);
+      sp=lerp(sp,cfg.preySpeed,t);
+    }
+    const hl=Math.hypot(hx,hz)||1;
+    b.preyX[k]+=hx/hl*sp*(1/60); b.preyZ[k]+=hz/hl*sp*(1/60);
+  }
+  // eat anything in reach, not just the target
+  let ateThisTick=false;
+  for(let k=0;k<b.nPrey;k++){
+    const dk=Math.hypot(b.preyX[k]-b.comX, b.preyZ[k]-b.comZ);
+    if(dk<EAT_R){
+      b.eaten++; ateThisTick=true;
+      b.epochCap[Math.min(7,b.epoch)]++;
+      b.E=Math.min(b.E+cfg.foodE, b.E0*2.5);
+      placePrey(b,cfg,k,b.comX,b.comZ);
+    }
+  }
+  const prevTgt=b.tgt;
+  const d=retarget(b);
+  const approach=b.prevD-d; b.prevD=d;
+  // Fitness credits CLOSEST APPROACH to whatever is nearest, never distance lost.
+  // Signed progress punishes moving at all before aiming exists, because blind
+  // movement raises the expected distance to a target at a random bearing.
+  // Closest approach is monotone: wandering can only help, aiming helps far more.
+  // The personal best resets whenever the nearest prey changes identity, so
+  // switching targets neither pays nor costs.
+  // Each prey item carries its OWN closest-approach record. Resetting a single
+  // shared record whenever the nearest prey changed identity erased the shaping
+  // signal every time the target flipped — and with a scattered field it flips
+  // constantly, so progress never accumulated and nothing learned to approach.
+  const t=b.tgt;
+  if(d < b.minDk[t]){ b.progress += b.minDk[t]-d; b.minDk[t]=d; }
+  if(ateThisTick || t!==prevTgt) b.epoch++;
+  b.minD=b.minDk[t];
+  b.reward = ateThisTick ? 1 : clamp(approach*25,-1,1);
+
+  // heading change, only while actually travelling
+  const sp=Math.hypot(b.comVX,b.comVZ);
+  if(sp>0.08 && Math.hypot(pvx,pvz)>0.08){
+    const h=Math.atan2(b.comVZ,b.comVX);
+    let dh=h-b.heading;
+    while(dh> Math.PI) dh-=6.2831853;
+    while(dh<-Math.PI) dh+=6.2831853;
+    b.turnTotal+=Math.abs(dh); b.heading=h;
+  } else if(sp>0.08) b.heading=Math.atan2(b.comVZ,b.comVX);
+
+  // ---- metabolism ----------------------------------------------------------
+  // Energy is no longer a penalty subtracted from fitness. It is a budget, and
+  // running it to zero ends the life. Starving is punished by the organism
+  // ceasing to score, not by an arithmetic deduction — which is why the fitness
+  // expression below has no energy term in it at all.
+  const burn = (b.wAct + b.wDamp)*cfg.workCost + cfg.basal*b.mass*(1/60);
+  b.workTotal += (b.wAct + b.wDamp)*cfg.workCost;
+  b.wAct=0; b.wDamp=0;
+  b.E -= burn;
+  b.dist += Math.hypot(b.comVX,b.comVZ)*(1/60);
+  b.lifespan++;
+  if(b.E<=0){ b.E=0; b.dead=true; }        // consume or perish
+
+  b.fit=b.eaten*40 + b.progress*3;
+
+  if(b.trail){
+    b.trail.push(b.comX,b.comZ,b.baitX,b.baitZ);
+    if(b.trail.length>16000) b.trail.splice(0,4000);
+  }
+}
+
+//=============================================================================
+// POPULATION
+//=============================================================================
+const cfg={ pop:40, lifeCap:2400, quorum:40, baitDist:3.5, preySpeed:0.25, grav:9.8, rough:0,
+            startE:100, foodE:350, basal:3.5, workCost:0.008, preyCount:5,
+            mut:0.12, mutS:0.18, struct:0.10, plastic:true };
+let bodies=[],gen=0,tick=0,running=true,speed='watch',champIdx=0;
+const hist={best:[],mean:[],eta:[],nodes:[],musc:[],turn:[],life:[]};
+let worldMarks=[];   // generations at which the task itself was changed
+let bestEverGenome=null,bestEverFit=-1e9;
+
+// ---- the world can be changed mid-run, and that invalidates the record -----
+// bestEverFit is a running maximum. Change gravity or terrain and the old number
+// is a score from a world that no longer exists, so the "champion" on screen can
+// be a body that was never evaluated under the current conditions at all — the
+// classic way to end up studying a flat-ground animal and calling it a terrain
+// animal. On any change to a task-defining setting the surviving best genome is
+// re-scored in the new world, and the generation is marked on the fitness chart.
+const WORLD_KEYS=['lifeCap','baitDist','preySpeed','preyCount','grav','rough','plastic','startE','foodE','basal','workCost'];
+function worldSig(){ return WORLD_KEYS.map(k=>cfg[k]).join('|'); }
+let lastWorldSig='';
+function onWorldMaybeChanged(){
+  const sig=worldSig();
+  if(sig===lastWorldSig) return;
+  lastWorldSig=sig;
+  if(!hist.best.length) return;               // nothing established yet
+  worldMarks.push(gen);
+  if(bestEverGenome){
+    const r=evaluate(bestEverGenome,{},6);
+    bestEverFit=r.fit;                        // honest score in the world we are now in
+  } else bestEverFit=-1e9;
+}
+
+function initPop(){
+  bodies=[];gen=0;tick=0;
+  for(const k in hist) hist[k].length=0;
+  worldMarks=[];
+  bestEverGenome=null;bestEverFit=-1e9;
+  lastWorldSig=worldSig();
+  for(let i=0;i<cfg.pop;i++) bodies.push(makeBody(randomGenome()));
+  for(const b of bodies) resetBody(b,cfg);
+  bodies[0].trail=[];
+}
+function stepAll(){
+  let alive=0;
+  for(const b of bodies){ tickBody(b,cfg,tick); if(!b.dead) alive++; }
+  tick++; simTick++;
+  // The generation is over when the last organism starves. The cap is a safety
+  // rail for a lineage that has learned to feed itself indefinitely, not a
+  // lifespan — lifespan is now an outcome.
+  if(alive===0 || tick>=cfg.lifeCap) nextGeneration();
+}
+function nextGeneration(){
+  considerGraduates();   // must run while the bodies that just lived are still here
+  for(const b of bodies) if(b.exploded) b.fit=-1000;   // starving is not failure, it is the clock
+  const sorted=bodies.slice().sort((a,b)=>b.fit-a.fit);
+  const best=sorted[0];
+  let mean=0; for(const b of bodies) mean+=b.fit; mean/=bodies.length;
+  let etaS=0,etaN=0,nodeS=0,muscS=0,turnS=0,lifeS=0;
+  for(const b of bodies){
+    for(let p=0;p<P;p++){ etaS+=b.g.eta[p]; etaN++; }
+    nodeS+=b.nodes.length;
+    let mu=0; for(const s of b.springs) if(Math.abs(b.g.sa[s])>0.05) mu++;
+    muscS+=mu; turnS+=b.turnTotal; lifeS+=b.lifespan;
+  }
+  hist.best.push(best.fit); hist.mean.push(mean);
+  hist.eta.push(etaS/etaN); hist.nodes.push(nodeS/bodies.length);
+  hist.musc.push(muscS/bodies.length); hist.turn.push(turnS/bodies.length);
+  hist.life.push(lifeS/bodies.length/60);
+  for(const k in hist) if(hist[k].length>4000) hist[k].shift();
+  if(best.fit>bestEverFit){ bestEverFit=best.fit; bestEverGenome=cloneGenome(best.g); }
+
+  const next=[cloneGenome(sorted[0].g),cloneGenome(sorted[0].g)];  // re-evaluated, never frozen
+  const pick=()=>{ let bst=null;
+    for(let k=0;k<3;k++){ const c=bodies[(rnd()*bodies.length)|0]; if(!bst||c.fit>bst.fit) bst=c; }
+    return bst.g; };
+  while(next.length<cfg.pop){
+    const a=pick(),bb=pick();
+    next.push(mutate(rnd()<0.7?crossover(a,bb):cloneGenome(a),cfg.mut,cfg.mutS,cfg.struct));
+  }
+  bodies=next.map(makeBody);
+  for(const b of bodies) resetBody(b,cfg);
+  bodies[0].trail=[];
+  followIdx=0;
+  gen++; tick=0;
+}
+
+//=============================================================================
+// HEADLESS EVALUATION
+//=============================================================================
+function evaluate(genome,opts,trials){
+  const o=Object.assign({},cfg,opts||{});
+  const n=trials||6, saved=seed;
+  let fit=0,eaten=0,dead=0,turn=0,life=0,distT=0,workT=0,fits=[]; const ecap=new Float64Array(8);
+  for(let k=0;k<n;k++){
+    const b=makeBody(cloneGenome(genome));
+    if(o.noPlast) for(let p=0;p<P;p++) b.g.eta[p]=0;
+    seed=1000003+k*7919;
+    resetBody(b,o);
+    if(o.bearing!==undefined){                 // force a specific compass bearing
+      const dist=o.baitDist;
+      b.nPrey=1;
+      b.preyX[0]=b.comX+Math.cos(o.bearing)*dist;
+      b.preyZ[0]=b.comZ+Math.sin(o.bearing)*dist;
+      b.prevD=retarget(b); b.minD=b.minDk[0];
+    }
+    b.decerebrate=!!o.decerebrate;
+    for(let t=0;t<o.lifeCap;t++){ tickBody(b,o,t); simTick++; if(b.dead) break; }
+    fit+=b.fit; fits.push(b.fit); eaten+=b.eaten; turn+=b.turnTotal; if(b.exploded) dead++;
+    life+=b.lifespan/60; distT+=b.dist; workT+=b.workTotal;
+    for(let q=0;q<8;q++) ecap[q]+=b.epochCap[q]/n;
+  }
+  seed=saved;
+  const mean=fit/n; let sd=0;
+  for(const f of fits) sd+=(f-mean)*(f-mean);
+  return {fit:mean,sd:Math.sqrt(sd/n),eaten:eaten/n,turn:turn/n,dead,n,ecap:Array.from(ecap),
+          life:life/n, dist:distT/n, work:workT/n, cot:distT>0?workT/distT:NaN};
+}
+
+//=============================================================================
+// 3D CAMERA + PROJECTION
+//=============================================================================
+let camAz=0.7, camEl=0.66, camZoom=1;
+const CAM_SMOOTH={watch:0.05, fast:0.22, turbo:0.6};  // more sim per frame ⇒ faster catch-up
+function makeCam(cx,cy,tx,ty,tz,dist,focal){
+  const ca=Math.cos(camAz), sa=Math.sin(camAz);
+  const ce=Math.cos(camEl), se=Math.sin(camEl);
+  return function(x,y,z){
+    const dx=x-tx, dy=y-ty, dz=z-tz;
+    const X= dx*ca - dz*sa;
+    const Zr=dx*sa + dz*ca;
+    const Y= dy*ce - Zr*se;
+    const Z= dy*se + Zr*ce + dist;
+    if(Z<0.25) return null;
+    const f=focal/Z;
+    return {x:cx+X*f, y:cy-Y*f, z:Z, f};
+  };
+}
+function bodyRadius(b){
+  let r=0.4;
+  for(const i of b.nodes)
+    r=Math.max(r,Math.hypot(b.px[i]-b.comX,b.py[i]-b.comY,b.pz[i]-b.comZ));
+  return r;
+}
+
+//=============================================================================
+// RENDERING
+//=============================================================================
+const sceneC=document.getElementById('scene'), sX=sceneC.getContext('2d');
+const mapC  =document.getElementById('map'),   mX=mapC.getContext('2d');
+const popC  =document.getElementById('pop'),   pX=popC.getContext('2d');
+function fitCanvas(c){
+  const p=c.parentElement,dpr=Math.min(2,devicePixelRatio||1);
+  c.width=p.clientWidth*dpr; c.height=p.clientHeight*dpr;
+  c.style.width=p.clientWidth+'px'; c.style.height=p.clientHeight+'px';
+}
+function layout(){ fitCanvas(sceneC); fitCanvas(mapC); fitCanvas(popC); }
+addEventListener('resize',()=>{ layout(); requestRedraw(); });
+
+// Grid lines are polylines sampled along the height field, so the ground reads
+// as a surface rather than a flat reference plane. step is the sampling interval;
+// on flat ground two points per line is exact and costs nothing.
+function drawGrid(x,prj,cs,R,step,dist,dpr,rough,every){
+  const gx=Math.round(cs.x), gz=Math.round(cs.z), ev=every||1;
+  x.lineWidth=1*dpr;
+  for(let k=-R;k<=R;k+=ev){
+    for(let axis=0;axis<2;axis++){
+      const along = axis? gz+k : gx+k;
+      const wd=Math.abs(along-(axis?cs.z:cs.x));
+      const major=(along%5===0);
+      let started=false, zAcc=0, zN=0;
+      const pts=[];
+      for(let t=-R;t<=R+1e-9;t+=step){
+        const wx = axis? gx+t : gx+k;
+        const wz = axis? gz+k : gz+t;
+        const q=prj(wx, terrainH(wx,wz,rough), wz);
+        if(q){ pts.push(q); zAcc+=q.z; zN++; }
+      }
+      if(pts.length<2) continue;
+      const fade=clamp(1-wd/R,0.06,1)*clamp(1.5-(zAcc/zN)/(dist*2.6),0.06,1);
+      x.strokeStyle=`rgba(${major?74:46},${major?88:56},${major?114:74},${(major?0.9:0.7)*fade})`;
+      x.beginPath();
+      for(let q=0;q<pts.length;q++) q?x.lineTo(pts[q].x,pts[q].y):x.moveTo(pts[0].x,pts[0].y);
+      x.stroke();
+    }
+  }
+}
+
+function drawScene(x,b,W,H,detail,dpr){
+  // The camera follows a critically-damped target rather than the instantaneous
+  // centre of mass. Tracking the raw COM means every muscle twitch shakes the
+  // whole world, and recomputing the framing distance from the live body radius
+  // makes the zoom pulse with the gait. Both are smoothed; the body is then free
+  // to drift a little inside the frame, which is what actually reads as motion.
+  const R0=cfg.rough||0;
+  const gsurf=terrainH(b.comX,b.comZ,R0);
+  const cs=b.cam, targY=gsurf+(b.comY-gsurf)*0.55, radNow=bodyRadius(b);
+  if(!cs.init){ cs.x=b.comX; cs.y=targY; cs.z=b.comZ; cs.r=radNow; cs.init=true; }
+  else{
+    const a=CAM_SMOOTH[speed]||0.06;
+    cs.x+=(b.comX-cs.x)*a; cs.y+=(targY-cs.y)*a; cs.z+=(b.comZ-cs.z)*a;
+    cs.r+=(radNow-cs.r)*a*0.35;                 // zoom settles slower still
+  }
+  const dist=(3.2+cs.r*2.2)*camZoom;
+  const focal=H*1.15;
+  const prj=makeCam(W*0.5,H*0.52,cs.x,cs.y,cs.z,dist,focal);
+
+  // ground grid, drawn around the organism so translation is visible
+  // A disc lying on the ground projects to an ellipse whose shape depends on the
+  // camera angle. Probing one unit along x and one along z gives the exact screen
+  // basis for the ground plane, so shadows and footprints sit flat instead of
+  // using a guessed aspect ratio.
+  let bex=null;
+  {
+    const gh0=terrainH(cs.x,cs.z,R0);
+    const P0=prj(cs.x,gh0,cs.z), PX1=prj(cs.x+1,gh0,cs.z), PZ1=prj(cs.x,gh0,cs.z+1);
+    if(P0&&PX1&&PZ1){
+      bex={ax:PX1.x-P0.x, ay:PX1.y-P0.y, bx:PZ1.x-P0.x, by:PZ1.y-P0.y, ox:P0.x, oy:P0.y};
+      // A pool of light on the ground beneath the organism. Without it the ground
+      // is bare grid lines on black, and a dark shadow has nothing to be dark
+      // against — which is why the shadows were invisible.
+      const R=Math.max(3.0, cs.r*2.0+2.6);
+      x.save();
+      x.transform(bex.ax,bex.ay,bex.bx,bex.by,bex.ox,bex.oy);
+      const lp=x.createRadialGradient(0,0,0,0,0,R);
+      lp.addColorStop(0,   'rgba(148,168,208,0.40)');
+      lp.addColorStop(0.55,'rgba(126,145,184,0.32)');
+      lp.addColorStop(0.85,'rgba(92,107,142,0.11)');
+      lp.addColorStop(1,   'rgba(78,92,124,0)');
+      x.fillStyle=lp; x.beginPath(); x.arc(0,0,R,0,6.2832); x.fill();
+      x.restore();
+    }
+  }
+
+  if(detail){
+    drawGrid(x,prj,cs,11,0.5,dist,dpr,R0);
+  } else {
+    drawGrid(x,prj,cs,6,R0>0?1:6,dist,dpr,R0,2);
+  }
+
+  // footprints: where a node actually touched down, fading over FP_TTL seconds
+  for(let k=0;k<b.fpUsed;k++){
+    const o=k*4, age=(simTick-b.fp[o+2])/60;
+    if(age<0||age>FP_TTL) continue;
+    const pp=prj(b.fp[o],terrainH(b.fp[o],b.fp[o+1],R0)+0.004,b.fp[o+1]); if(!pp) continue;
+    const a=(1-age/FP_TTL), mu=clamp(b.fp[o+3]/1.6,0,1);
+    const cr=`${Math.round(110+mu*145)},${Math.round(200-mu*95)},${Math.round(190-mu*70)}`;
+    if(bex){
+      x.save(); x.transform(bex.ax,bex.ay,bex.bx,bex.by,pp.x,pp.y);
+      x.fillStyle=`rgba(${cr},${a*0.20})`;
+      x.beginPath(); x.arc(0,0,0.075,0,6.2832); x.fill();
+      x.strokeStyle=`rgba(${cr},${a*0.62})`; x.lineWidth=0.014;
+      x.beginPath(); x.arc(0,0,0.075,0,6.2832); x.stroke();
+      x.restore();
+    }
+  }
+
+  // shadows — the strongest depth cue for where a foot actually is
+  // The light is off to one side rather than straight overhead, so a shadow is
+  // displaced from its node in proportion to how high that node is. The gap
+  // between a ball and its shadow then *is* the ground clearance — the single
+  // most readable depth cue there is, and it works even for a body lying flat,
+  // whose shadow would otherwise be hidden underneath it.
+  const LX=0.72, LZ=0.52;
+  for(const i of b.nodes){
+    if(!bex) break;
+    const gy0=terrainH(b.px[i],b.pz[i],R0);
+    const hgt=Math.max(0,b.py[i]-gy0);
+    const sx=b.px[i]+hgt*LX, sz=b.pz[i]+hgt*LZ;
+    const p=prj(sx,terrainH(sx,sz,R0)+0.005,sz); if(!p) continue;
+    // Height reads as blur, not just size: a planted node throws a small hard
+    // shadow, a raised one throws a big soft smudge. That contrast is what makes
+    // ground clearance legible at a glance.
+    const base=0.16*Math.sqrt(b.g.nm[i]);
+    const rw=base*(1+hgt*0.85);
+    const soft=clamp(0.78-hgt*0.24,0.24,0.78);   // a raised node still casts something
+    x.save(); x.transform(bex.ax,bex.ay,bex.bx,bex.by,p.x,p.y);
+    const sg=x.createRadialGradient(0,0,0,0,0,rw);
+    sg.addColorStop(0,   `rgba(2,3,6,${soft})`);
+    sg.addColorStop(0.55,`rgba(2,3,6,${soft*0.5})`);
+    sg.addColorStop(1,   'rgba(2,3,6,0)');
+    x.fillStyle=sg; x.beginPath(); x.arc(0,0,rw,0,6.2832); x.fill();
+    if(b.contact[i]){                       // planted: a crisp dark patch, drawn wider
+      x.fillStyle='rgba(0,0,0,0.62)';        // than the ball so it rings it visibly
+      x.beginPath(); x.arc(0,0,base*0.80,0,6.2832); x.fill();
+    }
+    x.restore();
+    if(hgt>0.15){                           // faint light ray from ball to its shadow
+      const top=prj(b.px[i],b.py[i],b.pz[i]);
+      if(top){
+        x.strokeStyle=`rgba(146,166,205,${clamp(0.22-hgt*0.04,0.05,0.22)})`;
+        x.lineWidth=1*dpr;
+        x.beginPath(); x.moveTo(top.x,top.y); x.lineTo(p.x,p.y); x.stroke();
+      }
+    }
+  }
+
+  // prey, with a stalk to the ground so its position reads in 3D
+  for(let k=0;k<b.nPrey;k++){
+    const isTgt = (k===b.tgt);
+    const bxk=b.preyX[k], bzk=b.preyZ[k];
+    const by=terrainH(bxk,bzk,R0);
+    const gp=prj(bxk,by,bzk), tp=prj(bxk,by+0.28,bzk);
+    if(gp&&tp){
+      const em=isTgt?1:0.45;                 // the targeted prey glows; the rest are dimmer
+      x.strokeStyle=`rgba(224,163,85,${0.35*em})`; x.lineWidth=1*dpr;
+      x.beginPath(); x.moveTo(gp.x,gp.y); x.lineTo(tp.x,tp.y); x.stroke();
+      const r=Math.max(2*dpr,tp.f*0.07)*(isTgt?1:0.8);
+      const grd=x.createRadialGradient(tp.x,tp.y,0,tp.x,tp.y,r*4);
+      grd.addColorStop(0,`rgba(224,163,85,${0.75*em})`); grd.addColorStop(1,'rgba(224,163,85,0)');
+      x.fillStyle=grd; x.beginPath(); x.arc(tp.x,tp.y,r*4,0,6.2832); x.fill();
+      x.fillStyle=isTgt?'#f0b768':'rgba(206,150,80,0.7)';
+      x.beginPath(); x.arc(tp.x,tp.y,r,0,6.2832); x.fill();
+    }
+  }
+
+  // painter's algorithm over springs and nodes together
+  const items=[];
+  for(const s of b.springs){
+    const i=b.g.si[s], j=b.g.sj[s];
+    const a=prj(b.px[i],b.py[i],b.pz[i]), c=prj(b.px[j],b.py[j],b.pz[j]);
+    if(!a||!c) continue;
+    items.push({z:(a.z+c.z)*0.5, kind:0, s, a, c});
+  }
+  for(const i of b.nodes){
+    const p=prj(b.px[i],b.py[i],b.pz[i]); if(!p) continue;
+    items.push({z:p.z, kind:1, i, p});
+  }
+  items.sort((u,v)=>v.z-u.z);
+  x.lineCap='round';
+  for(const it of items){
+    const fog=clamp(1.35-it.z/(dist*2.4),0.28,1);
+    if(it.kind===0){
+      const s=it.s, a=Math.abs(b.g.sa[s]);
+      const strain=clamp((b.Lc[s]/b.L0[s]-1)*2.2,-1,1);
+      const lw = a<0.05 ? Math.max(1.3*dpr, it.a.f*0.022*(0.5+b.g.sk[s]/700))
+                        : Math.max(1.5*dpr, it.a.f*0.032*(0.4+a*1.6));
+      x.strokeStyle='#0a0c10'; x.lineWidth=lw+3*dpr;
+      x.beginPath(); x.moveTo(it.a.x,it.a.y); x.lineTo(it.c.x,it.c.y); x.stroke();
+      let col;
+      if(a<0.05) col=[129,141,163];                       // bone
+      else { const t=(strain+1)/2;                        // muscle: red short, teal long
+             col=[lerp(224,58,t),lerp(72,206,t),lerp(96,190,t)]; }
+      x.strokeStyle=`rgb(${Math.round(col[0]*fog)},${Math.round(col[1]*fog)},${Math.round(col[2]*fog)})`;
+      x.lineWidth=lw;
+      x.beginPath(); x.moveTo(it.a.x,it.a.y); x.lineTo(it.c.x,it.c.y); x.stroke();
+    } else {
+      const i=it.i, mu=clamp(b.g.nf[i]/1.6,0,1);
+      const r=Math.max(1.8*dpr, it.p.f*0.038*Math.sqrt(b.g.nm[i]));
+      x.fillStyle='#0a0c10';
+      x.beginPath(); x.arc(it.p.x,it.p.y,r+1.7*dpr,0,6.2832); x.fill();
+      x.fillStyle=`rgb(${Math.round((96+mu*150)*fog)},${Math.round((180-mu*95)*fog)},${Math.round((190-mu*70)*fog)})`;
+      x.beginPath(); x.arc(it.p.x,it.p.y,r,0,6.2832); x.fill();
+      if(b.contact[i]){
+        x.strokeStyle='rgba(240,183,104,0.9)'; x.lineWidth=1.5*dpr;
+        x.beginPath(); x.arc(it.p.x,it.p.y,r+2.6*dpr,0,6.2832); x.stroke();
+      }
+    }
+  }
+}
+
+function drawMap(x,b,W,H,dpr){
+  x.fillStyle='#0a0c10'; x.fillRect(0,0,W,H);
+  const tr=b.trail;
+  if(!tr||tr.length<8) return;
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+  for(let k=0;k<tr.length;k+=4){
+    x0=Math.min(x0,tr[k],tr[k+2]); x1=Math.max(x1,tr[k],tr[k+2]);
+    z0=Math.min(z0,tr[k+1],tr[k+3]); z1=Math.max(z1,tr[k+1],tr[k+3]);
+  }
+  const pad=1.0;
+  x0-=pad;x1+=pad;z0-=pad;z1+=pad;
+  const sc=Math.min(W/Math.max(1,x1-x0), H/Math.max(1,z1-z0))*0.92;
+  const ox=W*0.5-((x0+x1)*0.5)*sc, oy=H*0.5-((z0+z1)*0.5)*sc;
+  const PX=(v)=>ox+v*sc, PZ=(v)=>oy+v*sc;
+
+  x.strokeStyle='#1d2431'; x.lineWidth=1*dpr;
+  for(let g=Math.ceil(x0);g<=x1;g++){ x.beginPath(); x.moveTo(PX(g),0); x.lineTo(PX(g),H); x.stroke(); }
+  for(let g=Math.ceil(z0);g<=z1;g++){ x.beginPath(); x.moveTo(0,PZ(g)); x.lineTo(W,PZ(g)); x.stroke(); }
+
+  x.strokeStyle='rgba(224,163,85,0.5)'; x.lineWidth=1.2*dpr;   // prey track
+  x.beginPath();
+  for(let k=0;k<tr.length;k+=4){ const px=PX(tr[k+2]),pz=PZ(tr[k+3]); k?x.lineTo(px,pz):x.moveTo(px,pz); }
+  x.stroke();
+  x.strokeStyle='#6fd3c7'; x.lineWidth=1.8*dpr;                // organism track
+  x.beginPath();
+  for(let k=0;k<tr.length;k+=4){ const px=PX(tr[k]),pz=PZ(tr[k+1]); k?x.lineTo(px,pz):x.moveTo(px,pz); }
+  x.stroke();
+  const n=tr.length-4;
+  x.fillStyle='#6fd3c7'; x.beginPath(); x.arc(PX(tr[n]),PZ(tr[n+1]),3.5*dpr,0,6.2832); x.fill();
+  x.fillStyle='#f0b768'; x.beginPath(); x.arc(PX(tr[n+2]),PZ(tr[n+3]),3*dpr,0,6.2832); x.fill();
+}
+
+// Which body the main view follows. Re-picking the live leader every frame is
+// what made this unwatchable: the camera cut to a different organism the moment
+// two bodies swapped rank. 'elite' follows body 0 — the unmutated copy of last
+// generation's winner — which is fixed for the whole life. 'best' still tracks the
+// leader but only reconsiders on a timer, and only for a clear margin.
+let followMode='elite', followIdx=0, followCheck=0;
+function pickFollow(){
+  if(followMode==='elite' && bodies[0] && !bodies[0].dead) return 0;
+  if(followMode==='best'){
+    followCheck++;
+    const cur=bodies[followIdx];
+    if(cur && !cur.dead && followCheck%90!==0) return followIdx;
+    let ci=followIdx,bf=cur&&!cur.dead?cur.fit*1.15:-1e18;   // 15% margin to steal focus
+    for(let i=0;i<bodies.length;i++) if(!bodies[i].dead&&bodies[i].fit>bf){ bf=bodies[i].fit; ci=i; }
+    return ci;
+  }
+  let ci=0,bf=-1e18;
+  for(let i=0;i<bodies.length;i++) if(!bodies[i].dead&&bodies[i].fit>bf){ bf=bodies[i].fit; ci=i; }
+  return ci;
+}
+function render(){
+  const dpr=Math.min(2,devicePixelRatio||1);
+  const ci=pickFollow();
+  if(ci!==followIdx){ followIdx=ci; if(bodies[ci]) bodies[ci].cam.init=false; }
+  champIdx=ci;
+  const b=bodies[ci];
+  sX.fillStyle='#0a0c10'; sX.fillRect(0,0,sceneC.width,sceneC.height);
+  drawScene(sX,b,sceneC.width,sceneC.height,true,dpr);
+  {                                     // energy reserve bar
+    const W2=sceneC.width, H2=sceneC.height, bw=W2*0.28, bh=7*dpr, bx=14*dpr, by=H2-20*dpr;
+    const frac=b.E0>0?clamp(b.E/b.E0,0,1.6)/1.6:0;
+    sX.fillStyle='rgba(255,255,255,0.10)'; sX.fillRect(bx,by,bw,bh);
+    sX.fillStyle='rgba(255,255,255,0.22)'; sX.fillRect(bx+bw/1.6,by-2*dpr,1*dpr,bh+4*dpr);  // birth level
+    sX.fillStyle = b.dead? '#d8637a' : (b.E>b.E0? '#6fd3c7' : (b.E>b.E0*0.3? '#9fd67f':'#e0a355'));
+    sX.fillRect(bx,by,bw*frac,bh);
+    sX.fillStyle='#69728a'; sX.font=`${10*dpr}px ui-monospace,monospace`;
+    sX.fillText('energy', bx, by-6*dpr);
+  }
+  document.getElementById('sceneTag').textContent =
+    `${followMode==='elite'?'elite lineage':'current leader'} · ${b.nodes.length} nodes · ${b.springs.length} springs · `+
+    `fit ${b.fit.toFixed(0)} · prey ${b.eaten} · ${b.dead?'STARVED':'energy '+(b.E/b.E0*100).toFixed(0)+'%'} · ${(b.lifespan/60).toFixed(1)}s`;
+
+  drawMap(mX,bodies[0],mapC.width,mapC.height,dpr);
+
+  const W=popC.width,H=popC.height;
+  pX.fillStyle='#0a0c10'; pX.fillRect(0,0,W,H);
+  const order=bodies.map((x,i)=>i).sort((a,c)=>bodies[c].fit-bodies[a].fit);
+  const cols=3,rows=2,cw=W/cols,ch=H/rows;
+  pX.font=`${10*dpr}px ui-monospace,monospace`;
+  for(let k=0;k<Math.min(cols*rows,bodies.length);k++){
+    const bb=bodies[order[k]];
+    const cx=(k%cols)*cw, cy=((k/cols)|0)*ch;
+    pX.save();
+    pX.beginPath(); pX.rect(cx+2,cy+2,cw-4,ch-4); pX.clip();
+    pX.translate(cx,cy);
+    pX.strokeStyle='#161b25'; pX.lineWidth=1*dpr; pX.strokeRect(2,2,cw-4,ch-4);
+    if(!bb.dead) drawScene(pX,bb,cw,ch,false,dpr);
+    pX.fillStyle=k===0?'#6fd3c7':'#4d566b';
+    pX.fillText(`#${k+1}  ${bb.dead?'dead':bb.fit.toFixed(0)}  ${bb.eaten}●`,8*dpr,15*dpr);
+    pX.restore();
+  }
+}
+
+function chart(id,series,marks){
+  const c=document.getElementById(id),dpr=Math.min(2,devicePixelRatio||1);
+  if(c.width!==c.clientWidth*dpr){ c.width=c.clientWidth*dpr; c.height=c.clientHeight*dpr; }
+  const x=c.getContext('2d'),W=c.width,H=c.height;
+  x.fillStyle='#191d26'; x.fillRect(0,0,W,H);
+  let lo=1e18,hi=-1e18;
+  for(const s of series) for(const v of s.d){ if(v<lo)lo=v; if(v>hi)hi=v; }
+  if(!isFinite(lo)) return;
+  if(hi-lo<1e-9){ hi=lo+1; lo-=1; }
+  const pad=(hi-lo)*0.1; lo-=pad; hi+=pad;
+  if(lo<0&&hi>0){ const zy=H-((0-lo)/(hi-lo))*H;
+    x.strokeStyle='#2b3242'; x.lineWidth=1; x.beginPath(); x.moveTo(0,zy); x.lineTo(W,zy); x.stroke(); }
+  if(marks&&marks.length&&series[0]&&series[0].d.length>1){
+    const n=series[0].d.length;
+    x.strokeStyle='rgba(216,99,122,0.75)'; x.lineWidth=1*dpr;
+    for(const m of marks){
+      if(m<0||m>=n) continue;
+      const px=(m/(n-1))*W;
+      x.beginPath(); x.moveTo(px,0); x.lineTo(px,H); x.stroke();
+    }
+  }
+  for(const s of series){
+    const d=s.d; if(d.length<2) continue;
+    x.strokeStyle=s.c; x.lineWidth=1.5*dpr; x.beginPath();
+    for(let i=0;i<d.length;i++){
+      const px=(i/(d.length-1))*W, py=H-((d[i]-lo)/(hi-lo))*H;
+      i?x.lineTo(px,py):x.moveTo(px,py);
+    }
+    x.stroke();
+  }
+  x.fillStyle='#69728a'; x.font=`${10*dpr}px ui-monospace,monospace`;
+  x.fillText(hi.toFixed(2),4*dpr,11*dpr); x.fillText(lo.toFixed(2),4*dpr,H-4*dpr);
+}
+function drawCharts(){
+  chart('cFit',[{d:hist.best,c:'#6fd3c7'},{d:hist.mean,c:'#e0a355'}],worldMarks);
+  chart('cEta',[{d:hist.eta,c:'#6fd3c7'}]);
+  chart('cMorph',[{d:hist.nodes,c:'#6fd3c7'},{d:hist.musc,c:'#e0a355'}]);
+  chart('cTurn',[{d:hist.turn,c:'#6fd3c7'}]);
+  chart('cLife',[{d:hist.life,c:'#e0a355'}],worldMarks);
+}
+
+//=============================================================================
+// MAIN LOOP
+//=============================================================================
+let lastChart=0, rafId=null;
+// A paused run schedules no frames at all. The previous version stopped stepping
+// the simulation but kept re-rendering the 3D scene and every thumbnail on each
+// animation frame, indefinitely — which is real CPU load with nothing changing.
+function frame(){
+  rafId=null;
+  if(!running) return;                 // fully idle: nothing scheduled, nothing drawn
+  if(speed==='watch') stepAll();
+  else if(speed==='fast'){ for(let i=0;i<8&&running;i++) stepAll(); }
+  else { const t0=performance.now();
+         while(performance.now()-t0<26){ for(let i=0;i<15;i++) stepAll(); } }
+  if(speed!=='turbo'||gen%4===0) render();
+  const now=performance.now();
+  if(now-lastChart>400){ lastChart=now; drawCharts(); readout(); }
+  rafId=requestAnimationFrame(frame);
+}
+function startLoop(){ if(running && rafId===null) rafId=requestAnimationFrame(frame); }
+// One-shot repaint, for when the view must change while paused (orbiting, loading
+// a saved state). Never schedules a follow-up frame.
+let redrawId=null;
+function requestRedraw(){
+  if(running || redrawId!==null) return;
+  redrawId=requestAnimationFrame(()=>{ redrawId=null; render(); drawCharts(); readout(); });
+}
+function readout(){
+  document.getElementById('mGen').textContent=gen;
+  document.getElementById('mTick').textContent=tick;
+  const L=hist.best.length;
+  document.getElementById('mBest').textContent=L?hist.best[L-1].toFixed(1):'—';
+  document.getElementById('mMean').textContent=L?hist.mean[L-1].toFixed(1):'—';
+  document.getElementById('mTurn').textContent=L?hist.turn[L-1].toFixed(1)+' rad':'—';
+  const LL=hist.life.length;
+  document.getElementById('mLife').textContent=LL?hist.life[LL-1].toFixed(1)+' s':'—';
+  let al=0; for(const b of bodies) if(!b.dead) al++;
+  document.getElementById('mAlive').textContent=`${al} / ${bodies.length}`;
+  let me=0; for(const b of bodies) me=Math.max(me,b.eaten);
+  document.getElementById('mEat').textContent=me;
+}
+
+//=============================================================================
+// UI
+//=============================================================================
+function bind(sid,vid,key,fmt){
+  const s=document.getElementById(sid),v=document.getElementById(vid);
+  const u=()=>{ cfg[key]=parseFloat(s.value); v.textContent=fmt?fmt(cfg[key]):s.value;
+                 };
+  s.addEventListener('input',u);
+  s.addEventListener('change',()=>{ onWorldMaybeChanged(); refreshGradUI(); requestRedraw(); });
+  u();
+}
+bind('sStartE','vStartE','startE');
+bind('sFoodE','vFoodE','foodE');
+bind('sBasal','vBasal','basal',v=>v.toFixed(2));
+bind('sWork','vWork','workCost',v=>v.toFixed(3));
+bind('sLifeCap','vLifeCap','lifeCap');
+bind('sBait','vBait','baitDist');
+bind('sPreyN','vPreyN','preyCount');
+bind('sPrey','vPrey','preySpeed',v=>v.toFixed(2));
+bind('sGrav','vGrav','grav',v=>v.toFixed(1));
+bind('sRough','vRough','rough',v=>v.toFixed(2));
+bind('sMut','vMut','mut',v=>v.toFixed(2));
+bind('sMutS','vMutS','mutS',v=>v.toFixed(2));
+bind('sStruct','vStruct','struct',v=>v.toFixed(2));
+{ const s=document.getElementById('sPlast'),v=document.getElementById('vPlast');
+  const u=()=>{ cfg.plastic=s.value==='1'; v.textContent=cfg.plastic?'on':'off'; };
+  s.addEventListener('input',u);
+  s.addEventListener('change',()=>{ onWorldMaybeChanged(); requestRedraw(); });
+  u(); }
+{ const s=document.getElementById('sPop'),v=document.getElementById('vPop');
+  s.addEventListener('input',()=>{ cfg.pop=parseInt(s.value); v.textContent=s.value; }); }
+const sb={watch:'bWatch',fast:'bFast',turbo:'bTurbo'};
+for(const k in sb) document.getElementById(sb[k]).onclick=()=>{
+  speed=k; running=true; startLoop();
+  for(const kk in sb) document.getElementById(sb[kk]).classList.toggle('on',kk===k);
+  document.getElementById('bPause').classList.remove('on');
+};
+document.getElementById('bPause').onclick=e=>{
+  running=!running;
+  e.target.classList.toggle('on',!running);
+  e.target.textContent = running ? 'pause' : 'paused · idle';
+  if(running) startLoop(); else requestRedraw();
+};
+document.getElementById('bReset').onclick=()=>{ seed=(Date.now()>>>0)||7; runSeedTag=seed; initPop(); requestRedraw(); };
+document.getElementById('bFolE').onclick=()=>{ followMode='elite';
+  document.getElementById('bFolE').classList.add('on');
+  document.getElementById('bFolB').classList.remove('on'); };
+document.getElementById('bFolB').onclick=()=>{ followMode='best';
+  document.getElementById('bFolB').classList.add('on');
+  document.getElementById('bFolE').classList.remove('on'); };
+document.getElementById('bView').onclick=()=>{ camAz=0.7; camEl=0.66; camZoom=1;
+  for(const b of bodies) b.cam.init=false; requestRedraw(); };
+
+// orbit / zoom
+{
+  const w=document.getElementById('sceneWrap');
+  let down=false,lx=0,ly=0;
+  w.addEventListener('mousedown',e=>{down=true;lx=e.clientX;ly=e.clientY;w.classList.add('drag');});
+  addEventListener('mouseup',()=>{down=false;w.classList.remove('drag');});
+  addEventListener('mousemove',e=>{ if(!down) return;
+    camAz+=(e.clientX-lx)*0.008; camEl=clamp(camEl-(e.clientY-ly)*0.006,-0.15,1.35);
+    lx=e.clientX; ly=e.clientY; requestRedraw(); });
+  w.addEventListener('wheel',e=>{ e.preventDefault(); camZoom=clamp(camZoom*(1+e.deltaY*0.0012),0.35,4); requestRedraw(); },{passive:false});
+}
+
+const assay=document.getElementById('assay');
+const champG=()=> bestEverGenome||bodies[champIdx].g;
+
+document.getElementById('bTurnA').onclick=()=>{
+  const g=champG(), N=12, rows=[];
+  let hit=0,tot=0;
+  for(let k=0;k<N;k++){
+    const bear=k/N*6.2831853;
+    const r=evaluate(g,{bearing:bear,preySpeed:0,preyCount:1},4);
+    rows.push({deg:Math.round(bear*57.2958), eaten:r.eaten, fit:r.fit});
+    tot++; if(r.eaten>=1) hit++;
+  }
+  const bar=v=>'█'.repeat(clamp(Math.round(v*3),0,14))||'·';
+  assay.innerHTML=`<b>BEARING SWEEP</b>\nprey dropped at 12 bearings, 4 worlds each, prey held still.\n`+
+    `Does it reach the prey, or only travel one way?\n\n`+
+    rows.map(r=>`${String(r.deg).padStart(3)}°  ${bar(r.eaten)} ${r.eaten.toFixed(2)}  fit ${r.fit.toFixed(0)}`).join('\n')+
+    `\n\nbearings with a capture: <b>${hit}/${tot}</b>\n\n`+
+    (hit>=10?`Reaches the prey from essentially any direction — this body steers.`
+     :hit>=5?`Partial coverage. It gets to some bearings and not others, so there is a preferred axis but not a single fixed direction.`
+     :`Narrow arc. This is still a one-direction traveller that happens to get lucky when the prey lands ahead of it.`);
+};
+document.getElementById('bDecer').onclick=()=>{
+  const g=champG();
+  const on =evaluate(g,{},8), off=evaluate(g,{decerebrate:true},8);
+  const d=on.fit-off.fit;
+  // Guard the ratio: when the intact score is near zero the retention fraction is
+  // meaningless, not informative. Report it as undefined rather than a big number.
+  const meaningful = Math.abs(on.fit) > Math.max(5, on.sd*0.5);
+  const keep = meaningful ? off.fit/Math.abs(on.fit) : NaN;
+  assay.innerHTML=`<b>DECEREBRATION — hidden pool silenced</b>\n`+
+    `Local interneurons and motor neurons run untouched; the brain's descending\n`+
+    `drive and its own recurrence are clamped to zero. 8 matched worlds each.\n\n`+
+    `intact        fit <b>${on.fit.toFixed(1)}</b> ±${on.sd.toFixed(0)}  prey ${on.eaten.toFixed(1)}  turn ${on.turn.toFixed(1)}\n`+
+    `decerebrate   fit <b>${off.fit.toFixed(1)}</b> ±${off.sd.toFixed(0)}  prey ${off.eaten.toFixed(1)}  turn ${off.turn.toFixed(1)}\n\n`+
+    `Δ = ${d>=0?'+':''}${d.toFixed(1)}   retained ${meaningful?(keep*100).toFixed(0)+'%':'— (intact score too close to zero to form a ratio)'}\n\n`+
+    (!meaningful ? `The intact animal barely scores in the first place, so there is nothing for decerebration to remove. Evolve further before reading this.`
+     : keep>0.6 ? `Most of the behaviour survives without the brain — this animal is run by peripheral reflex loops, and the hidden pool is doing little more than biasing them.`
+     : keep>0.15 ? `It still moves but loses most of its catch. Rhythm looks peripheral; aiming looks central — the classic split.`
+     : `Behaviour collapses without descending drive. Control is centralised: the local layer is relaying, not deciding.`);
+};
+document.getElementById('bCurve').onclick=()=>{
+  const g=champG();
+  const on=evaluate(g,{},14), off=evaluate(g,{noPlast:true},14);
+  const nE=Math.max(1,Math.round(cfg.lifeCap/EPOCH_TICKS));
+  const bar=v=>'█'.repeat(clamp(Math.round(v*6),0,16))||'·';
+  let rows='';
+  for(let q=0;q<Math.min(8,nE);q++)
+    rows+=`epoch ${q+1}  ${bar(on.ecap[q])} ${on.ecap[q].toFixed(2)}   ablated ${off.ecap[q].toFixed(2)}\n`;
+  const early=on.ecap[0]+(on.ecap[1]||0), late=(on.ecap[nE-1]||0)+(on.ecap[nE-2]||0);
+  const eA=off.ecap[0]+(off.ecap[1]||0), lA=(off.ecap[nE-1]||0)+(off.ecap[nE-2]||0);
+  assay.innerHTML=`<b>LEARNING CURVE — captures by epoch of life</b>\n`+
+    `14 worlds. Each epoch is ${EPOCH_TICKS} ticks (${(EPOCH_TICKS/60).toFixed(1)} s of body time)\n`+
+    `with a fresh prey bearing, so epochs are comparable.\n\n`+rows+
+    `\nfirst two epochs  <b>${early.toFixed(2)}</b>   last two  <b>${late.toFixed(2)}</b>\n`+
+    `same, ablated     ${eA.toFixed(2)}          ${lA.toFixed(2)}\n\n`+
+    (late>early*1.25 ? `Rising within the life, and the ablated control does not rise the same way — there is time enough to learn, and it is being used.`
+     : late<early*0.8 ? `Falling. Either the plastic weights are drifting somewhere worse as the life goes on, or fatigue in the homeostatic term. Try a longer lifetime, or watch η.`
+     : `Flat. Whatever plasticity contributes is established early and then held — lengthen the lifetime and re-run to see if that is a ceiling or a limit of the window.`);
+};
+document.getElementById('bAbl').onclick=()=>{
+  const g=champG();
+  const on=evaluate(g,{noPlast:false}), off=evaluate(g,{noPlast:true});
+  const d=on.fit-off.fit;
+  let etaSum=0; for(let p=0;p<P;p++) etaSum+=g.eta[p];
+  assay.innerHTML=`<b>ABLATION — plasticity on vs off</b>\nsame genome, ${on.n} worlds each, matched pairwise.\n\n`+
+    `plastic   fit <b>${on.fit.toFixed(1)}</b> ±${on.sd.toFixed(0)}  prey ${on.eaten.toFixed(1)}  turn ${on.turn.toFixed(1)}\n`+
+    `ablated   fit <b>${off.fit.toFixed(1)}</b> ±${off.sd.toFixed(0)}  prey ${off.eaten.toFixed(1)}  turn ${off.turn.toFixed(1)}\n\n`+
+    `Δ = ${d>=0?'+':''}${d.toFixed(1)}   Σ|η| = ${etaSum.toFixed(3)}\n\n`+
+    (Math.abs(d)<Math.max(on.sd,off.sd)*0.6
+      ? `Δ is inside the run-to-run spread — learning is doing no measurable work here. A legitimate evolved answer, not a bug.`
+      : (d>0?`Within-life plasticity is carrying real load.`
+            :`Plasticity is hurting this genome; expect η under selection to fall.`));
+};
+document.getElementById('bNovel').onclick=()=>{
+  const g=champG();
+  const home=evaluate(g,{});
+  const far =evaluate(g,{baitDist:cfg.baitDist*2.2});
+  const fast=evaluate(g,{preySpeed:cfg.preySpeed+0.6});
+  const hvy =evaluate(g,{grav:cfg.grav*1.4});
+  const rgh =evaluate(g,{rough:0.25});
+  const slick=evaluate(g,{});
+  assay.innerHTML=`<b>NOVEL REGIME CHALLENGE</b>\nchampion under conditions it never evolved in.\n\n`+
+    `familiar        fit <b>${home.fit.toFixed(1)}</b>  prey ${home.eaten.toFixed(1)}\n`+
+    `prey 2.2× far   fit <b>${far.fit.toFixed(1)}</b>  prey ${far.eaten.toFixed(1)}\n`+
+    `prey much faster fit <b>${fast.fit.toFixed(1)}</b>  prey ${fast.eaten.toFixed(1)}\n`+
+    `gravity 1.4×    fit <b>${hvy.fit.toFixed(1)}</b>  prey ${hvy.eaten.toFixed(1)}\n`+
+    `rough ground    fit <b>${rgh.fit.toFixed(1)}</b>  prey ${rgh.eaten.toFixed(1)}\n\n`+
+    `Graceful degradation suggests a general gait; a cliff suggests a trick.`;
+};
+document.getElementById('bDump').onclick=()=>{
+  const g=champG();
+  // Expressed phenotype first. A node flagged active in the genome but referenced
+  // by no spring is dropped at compile time and is not part of the body, and the
+  // local/motor neurons of an unexpressed spring slot are never in the network.
+  // Reporting genome slots instead of the phenotype overstates both.
+  const springs=[], used={};
+  for(let s=0;s<MAXS;s++) if(g.sAct[s]&&g.nAct[g.si[s]]&&g.nAct[g.sj[s]]&&g.si[s]!==g.sj[s]){
+    springs.push(s); used[g.si[s]]=1; used[g.sj[s]]=1;
+  }
+  const nodes=Object.keys(used).map(Number).sort((a,b)=>a-b);
+  const R=cfg.rough||0;
+
+  // --- body summary: the things that turn out to explain behaviour ---
+  let M=0,cx=0,cy=0,cz=0;
+  for(const i of nodes){ const m=g.nm[i]; M+=m; cx+=g.nx[i]*m; cy+=g.ny[i]*m; cz+=g.nz[i]*m; }
+  cx/=M; cy/=M; cz/=M;
+  let minC=1e9;
+  for(const i of nodes) minC=Math.min(minC, g.ny[i]-terrainH(g.nx[i],g.nz[i],R));
+  const lift=0.06-minC;
+  const touch=nodes.filter(i=> g.ny[i]+lift-terrainH(g.nx[i],g.nz[i],R) < 0.09);
+  let sup=0;
+  for(const i of touch) sup=Math.max(sup, Math.hypot(cx-g.nx[i], cz-g.nz[i]));
+  const mus=[], fr=nodes.map(i=>g.nf[i]);
+  for(const s of springs) if(Math.abs(g.sa[s])>0.05) mus.push(s);
+  // node pairs carrying more than one spring = antagonist pairs, never declared
+  const pairs={}; let anta=0;
+  for(const s of springs){ const k=Math.min(g.si[s],g.sj[s])+'-'+Math.max(g.si[s],g.sj[s]);
+    pairs[k]=(pairs[k]||0)+1; }
+  for(const k in pairs) if(pairs[k]>1) anta++;
+
+  let out=`CHAMPION GENOME  (best fitness ${bestEverFit.toFixed(1)} in the CURRENT world`+
+    (worldMarks.length?`, re-scored after ${worldMarks.length} world change${worldMarks.length===1?'':'s'}`:'')+`)\n\n`;
+  out+=`BODY\n`;
+  out+=`  expressed      ${nodes.length} nodes, ${springs.length} springs (${mus.length} actuated, ${springs.length-mus.length} bone)\n`;
+  out+=`  dormant        ${countN(g)-nodes.length} node slots active in the genome but connected to nothing\n`;
+  out+=`  mass           ${M.toFixed(2)} total, share ${nodes.map(i=>(g.nm[i]/M*100).toFixed(0)+'%').join(' / ')}\n`;
+  out+=`  friction       ${Math.min(...fr).toFixed(2)} – ${Math.max(...fr).toFixed(2)}  (${(Math.max(...fr)/Math.min(...fr)).toFixed(1)}× spread`;
+  out+=`${Math.max(...fr)>1.5?', top node pinned at the μ ceiling':''})\n`;
+  out+=`  antagonist     ${anta} node pair${anta===1?'':'s'} carrying more than one spring\n`;
+  out+=`  resting stance ${touch.length} node${touch.length===1?'':'s'} on the ground; centre of mass `;
+  out+=`${sup.toFixed(2)} from the support` + (touch.length<3 ? `  → statically unstable, it tips` : `  → statically supported`) + `\n`;
+
+  out+=`\nNODES   μ is a Coulomb coefficient\n`;
+  for(let i=0;i<MAXN;i++) if(g.nAct[i]){
+    const on=nodes.includes(i);
+    out+=`  ${on?'  ':'· '}n${i}  (${g.nx[i].toFixed(2)}, ${g.ny[i].toFixed(2)}, ${g.nz[i].toFixed(2)})  m=${g.nm[i].toFixed(2)}  μ=${g.nf[i].toFixed(2)}${on?'':'   [dormant]'}\n`;
+  }
+  out+=`\nSPRINGS   slot in brackets; that slot names its local and motor neuron\n`;
+  for(const s of springs){
+    const a=g.sa[s], kind=Math.abs(a)<0.05?'BONE  ':(a>0?'EXPAND':'CONTRA');
+    const pk=Math.min(g.si[s],g.sj[s])+'-'+Math.max(g.si[s],g.sj[s]);
+    out+=`  [${String(s).padStart(2)}] ${kind} n${g.si[s]}–n${g.sj[s]}  k=${g.sk[s].toFixed(0)}  rest=${g.sr[s].toFixed(2)}  gain=${a.toFixed(3)}${pairs[pk]>1?'   ← antagonist pair':''}\n`;
+  }
+
+  // --- learning, split by whether the neuron is actually in the network ---
+  const inNet=[];
+  for(let h=0;h<NH;h++) inNet.push([ROW_HID+h,`brain${h}`]);
+  for(const s of springs) inNet.push([ROW_LOC+s,`local[${s}]`]);
+  for(const s of springs) inNet.push([ROW_OUT+s,`motor[${s}]`]);
+  const rows=inNet.filter(([p])=>g.eta[p]>0.01);
+  let capped=0;
+  for(const [p] of inNet) for(const v of [g.pA[p],g.pB[p],g.pC[p]]) if(Math.abs(v)>1.95) capped++;
+  out+=`\nLEARNING — ${rows.length} of the ${inNet.length} neurons actually in this network\n`;
+  out+=`  (the other ${P-inNet.length} rows belong to unexpressed slots and never fire)\n`;
+  for(const [p,name] of rows)
+    out+=`  ${name.padEnd(10)} η=${g.eta[p].toFixed(3)}  hebb=${g.pA[p].toFixed(2)} pre=${g.pB[p].toFixed(2)} post=${g.pC[p].toFixed(2)} homeo=${g.pD[p].toFixed(2)}\n`;
+  const hB=[],hL=[];
+  for(const [p,name] of rows){ if(name.startsWith('brain')) hB.push(g.pD[p]); else hL.push(g.pD[p]); }
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+  out+=`\n  mean homeostasis — brain ${avg(hB).toFixed(2)} vs periphery ${avg(hL).toFixed(2)}\n`;
+  out+=`  ${avg(hB)>avg(hL)+0.2 ? 'The brain springs back toward its inherited weights while the periphery keeps what it learns: central stability, peripheral memory.'
+        : avg(hL)>avg(hB)+0.2 ? 'The periphery springs back while the brain holds its changes — the reverse of the usual split.'
+        : 'Both levels hold their learning about equally.'}\n`;
+  if(capped) out+=`\n  ${capped} plasticity coefficients are pinned at the ±2 cap — the search may be pressing against that bound.\n`;
+  const perf=evaluate(g,{},6);
+  out+=`\nMETABOLIC PERFORMANCE  (6 worlds)\n`;
+  out+=`  lifespan       ${perf.life.toFixed(1)} s   (a body that never moves lasts ${(cfg.startE/cfg.basal).toFixed(1)} s)\n`;
+  out+=`  prey taken     ${perf.eaten.toFixed(2)}\n`;
+  out+=`  distance       ${perf.dist.toFixed(2)}\n`;
+  out+=`  work spent     ${perf.work.toFixed(0)}\n`;
+  out+=`  cost of transport  ${isFinite(perf.cot)?perf.cot.toFixed(1)+' energy per unit distance':'— (did not travel)'}\n`;
+  assay.textContent=out;
+};
+
+//=============================================================================
+// SAVE / RESUME
+// The whole evolutionary state is the population's genomes plus the history and
+// settings — everything else (bodies, camera, network activations) is rebuilt on
+// load. Weights are rounded to 4 decimals, which is far below mutation size and
+// roughly halves the file.
+//=============================================================================
+const GKEYS=['nAct','nx','ny','nz','nm','nf','sAct','si','sj','sk','sd','sr','sa','W','eta','pA','pB','pC','pD'];
+const r4=v=>Math.round(v*1e4)/1e4;
+function packGenome(g){ const o={}; for(const k of GKEYS) o[k]=Array.from(g[k], r4); return o; }
+function unpackGenome(o){ const g=emptyGenome(); for(const k of GKEYS) g[k].set(o[k]); return g; }
+
+function saveRun(){
+  const state={
+    format:'locomotion-sim-3d/1', savedAt:new Date().toISOString(),
+    gen, seed, cfg:Object.assign({},cfg), hist:{}, worldMarks:worldMarks.slice(), followMode,
+    cam:{az:camAz, el:camEl, zoom:camZoom},
+    bestEverFit, bestEver: bestEverGenome? packGenome(bestEverGenome):null,
+    pop: bodies.map(b=>packGenome(b.g)),
+  };
+  for(const k in hist) state.hist[k]=hist[k].map(r4);
+  const blob=new Blob([JSON.stringify(state)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`locomotion-gen${gen}-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  assay.textContent=`Saved generation ${gen}: ${bodies.length} genomes, `+
+    `${hist.best.length} generations of history, and every world setting.\n\n`+
+    `Load it back with "load run" — the population resumes exactly where it stopped. `+
+    `Within-life learning is not saved because it is not inherited: organisms always `+
+    `start life from their genome weights, so there is nothing there to lose.`;
+}
+
+function loadRun(text){
+  let st;
+  try{ st=JSON.parse(text); }catch(e){ assay.textContent='That file is not valid JSON.'; return; }
+  if(!st || !st.pop || !st.format || st.format.indexOf('locomotion-sim-3d')!==0){
+    assay.textContent='That does not look like a saved run from this simulation.'; return;
+  }
+  running=false;
+  document.getElementById('bPause').classList.add('on');
+  document.getElementById('bPause').textContent='paused · idle';
+  // Only adopt settings this build actually has. A population saved from the
+  // non-metabolic sim carries keys that no longer exist (and lacks the metabolic
+  // ones), and blindly assigning them would leave the world half-configured.
+  if(st.cfg) for(const k in st.cfg) if(k in cfg) cfg[k]=st.cfg[k];
+  gen=st.gen|0; tick=0; seed=(st.seed>>>0)||12345;
+  bestEverFit = st.bestEverFit!==undefined ? st.bestEverFit : -1e9;
+  bestEverGenome = st.bestEver ? unpackGenome(st.bestEver) : null;
+  // A file saved by an earlier build may not carry every statistic. Pad any
+  // missing series to the same length so the charts and readouts stay aligned.
+  for(const k in hist){ hist[k].length=0; if(st.hist&&st.hist[k]) for(const v of st.hist[k]) hist[k].push(v); }
+  const refLen=hist.best.length;
+  for(const k in hist) while(hist[k].length<refLen) hist[k].push(0);
+  worldMarks = Array.isArray(st.worldMarks) ? st.worldMarks.slice() : [];
+  lastWorldSig = worldSig();
+  if(st.cam){ camAz=st.cam.az; camEl=st.cam.el; camZoom=st.cam.zoom; }
+  if(st.followMode) followMode=st.followMode;
+  bodies = st.pop.map(o=>makeBody(unpackGenome(o)));
+  for(const b of bodies) resetBody(b,cfg);
+  bodies[0].trail=[]; followIdx=0;
+  syncControls();
+  requestRedraw();
+  assay.textContent=`Resumed at generation ${gen} with ${bodies.length} genomes and `+
+    `${hist.best.length} generations of history.\n\nThe run is paused — press watch, fast or turbo to continue. `+
+    `Lives restart from the beginning, so the first generation after loading is a fresh evaluation of the saved population, not a continuation of a half-finished life.`;
+}
+
+// push cfg back into the sliders after a load, so the panel is not lying
+function syncControls(){
+  const map=[['sPop','vPop','pop',0],['sLifeCap','vLifeCap','lifeCap',0],['sBait','vBait','baitDist',1],
+             ['sStartE','vStartE','startE',0],['sFoodE','vFoodE','foodE',0],['sBasal','vBasal','basal',2],
+             ['sWork','vWork','workCost',3],['sPrey','vPrey','preySpeed',2],['sPreyN','vPreyN','preyCount',0],['sGrav','vGrav','grav',1],
+             ['sRough','vRough','rough',2],['sMut','vMut','mut',2],['sMutS','vMutS','mutS',2],
+             ['sStruct','vStruct','struct',2]];
+  for(const [sid,vid,key,dp] of map){
+    const el=document.getElementById(sid); if(!el||cfg[key]===undefined) continue;
+    el.value=cfg[key];
+    document.getElementById(vid).textContent=dp?Number(cfg[key]).toFixed(dp):String(cfg[key]);
+  }
+  const sp=document.getElementById('sPlast');
+  sp.value=cfg.plastic?'1':'0';
+  document.getElementById('vPlast').textContent=cfg.plastic?'on':'off';
+  lastWorldSig=worldSig();
+}
+
+document.getElementById('bSave').onclick=saveRun;
+document.getElementById('bLoad').onclick=()=>document.getElementById('fLoad').click();
+document.getElementById('fLoad').onchange=(e)=>{
+  const f=e.target.files&&e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>loadRun(String(rd.result));
+  rd.readAsText(f);
+  e.target.value='';
+};
+
+//=============================================================================
+// GRADUATION
+// The preschool certifies genomes for the ecosystem. The gate is deliberately a
+// specification rather than a score: *it did not starve*. Reaching the lifetime
+// cap alive is only possible for an organism feeding itself, so passing is a
+// statement about self-sufficiency, not a number to be maximised.
+// Certification is per genome over several independent worlds, because a single
+// life is far too noisy to certify anything.
+//=============================================================================
+const GRAD_TRIALS = 5, GRAD_NEED = 3;
+let gradPool = [];
+function genomeKey(g){ let s2=0; for(let i=0;i<g.W.length;i+=17) s2+=g.W[i]*(i%13+1);
+  for(let i=0;i<MAXS;i++) s2+=g.sa[i]*31+g.sk[i]*0.01; return s2.toFixed(4); }
+
+function gradTest(genome){
+  const saved=seed; let pass=0; const lives=[]; let eat=0;
+  for(let k=0;k<GRAD_TRIALS;k++){
+    const bb=makeBody(cloneGenome(genome));
+    seed=7700003+k*104729;
+    resetBody(bb,cfg);
+    for(let t=0;t<cfg.lifeCap;t++){ tickBody(bb,cfg,t); if(bb.dead) break; }
+    lives.push(bb.lifespan/60); eat+=bb.eaten;
+    if(!bb.dead) pass++;                       // reached the cap still alive
+  }
+  seed=saved;
+  return {pass, lives, eaten:eat/GRAD_TRIALS};
+}
+
+// The gate only means something when the lifetime cap exceeds what an organism
+// could survive on its birth reserves alone. If the cap is shorter than that,
+// a body that never moves reaches it, and "did not starve" certifies nothing.
+function gateIsMeaningful(){ return cfg.lifeCap/60 > cfg.startE/cfg.basal * 1.15; }
+function gateRatio(){ return (cfg.lifeCap/60) / (cfg.startE/Math.max(1e-6,cfg.basal)); }
+
+function considerGraduates(){
+  if(!gateIsMeaningful()) return;            // refuse to certify against a vacuous gate
+  if(gradPool.length>=cfg.quorum) return;
+  // cheap pre-filter: only bother certifying something that survived its own life
+  const cands=[];
+  for(const b of bodies) if(!b.exploded && b.lifespan>=cfg.lifeCap) cands.push(b.g);
+  if(!cands.length) return;
+  cands.sort((a,b)=>0);
+  for(const g of cands.slice(0,3)){
+    const key=genomeKey(g);
+    if(gradPool.some(e=>e.key===key)) continue;
+    const r=gradTest(g);
+    if(r.pass>=GRAD_NEED){
+      gradPool.push({key, gen, seedTag:runSeedTag, world:worldSig(),
+                     pass:r.pass, meanLife:+(r.lives.reduce((x,y)=>x+y,0)/r.lives.length).toFixed(1),
+                     eaten:+r.eaten.toFixed(2), genome:packGenome(g)});
+      refreshGradUI();
+      if(gradPool.length>=cfg.quorum) break;
+    }
+  }
+}
+let runSeedTag=0;
+
+function gradSummary(){
+  const n=gradPool.length, q=cfg.quorum;
+  const seeds=[...new Set(gradPool.map(e=>e.seedTag))];
+  const sed=cfg.startE/Math.max(1e-6,cfg.basal), cap=cfg.lifeCap/60;
+  let line=`<b>${n} / ${q}</b> graduates`+(n?`  ·  from ${seeds.length} run${seeds.length===1?'':'s'}`:'')+
+    (n>=q?`  ·  <b>QUORUM REACHED</b>`:'');
+  if(!gateIsMeaningful()){
+    line=`<span style="color:#d8637a"><b>GATE DISABLED</b> — the ${cap.toFixed(0)}s cap is below the `+
+      `${sed.toFixed(0)}s a motionless body survives on birth reserves, so reaching it proves nothing. `+
+      `Raise the lifetime cap above ${(sed*1.15).toFixed(0)}s, or raise basal drain.</span><br>`+line;
+  } else {
+    line+=`<br><span style="color:#8e97ab">cap ${cap.toFixed(0)}s vs ${sed.toFixed(0)}s sedentary — `+
+      `passing means outliving reserves by ${gateRatio().toFixed(2)}×</span>`;
+  }
+  return line;
+}
+function refreshGradUI(){ document.getElementById('gradLine').innerHTML=gradSummary(); }
+
+function exportGraduates(){
+  if(!gradPool.length){ assay.textContent='No graduates yet. Nothing has survived to the lifetime cap in at least '+GRAD_NEED+' of '+GRAD_TRIALS+' worlds.'; return; }
+  const blob=new Blob([JSON.stringify({
+    format:'locomotion-graduates/1', savedAt:new Date().toISOString(),
+    gate:`survived to the lifetime cap (${(cfg.lifeCap/60).toFixed(0)}s) alive in ${GRAD_NEED}+ of ${GRAD_TRIALS} independent worlds`,
+    sedentaryBaseline:+(cfg.startE/cfg.basal).toFixed(1),
+    gateRatio:+gateRatio().toFixed(2),
+    cfg:Object.assign({},cfg), entries:gradPool
+  })],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`graduates-${gradPool.length}-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000);
+  const seeds=[...new Set(gradPool.map(e=>e.seedTag))];
+  assay.textContent=`Exported ${gradPool.length} graduates from ${seeds.length} run(s).\n\n`+
+    `Gate: survived to the ${(cfg.lifeCap/60).toFixed(0)}s cap alive in ${GRAD_NEED} of ${GRAD_TRIALS} independent worlds.\n`+
+    `A body that never moves lasts ${(cfg.startE/cfg.basal).toFixed(1)}s, so passing means it fed itself.\n\n`+
+    `To pool founders across runs: restart with a new seed, then "import graduates" to merge this file back in before exporting again.`;
+}
+function importGraduates(text){
+  let st; try{ st=JSON.parse(text); }catch(e){ assay.textContent='Not valid JSON.'; return; }
+  if(!st||st.format!=='locomotion-graduates/1'||!Array.isArray(st.entries)){
+    assay.textContent='That is not a graduates file.'; return; }
+  let added=0;
+  for(const e of st.entries){ if(!gradPool.some(x=>x.key===e.key)){ gradPool.push(e); added++; } }
+  refreshGradUI();
+  const seeds=[...new Set(gradPool.map(e=>e.seedTag))];
+  assay.textContent=`Merged ${added} new graduates (${st.entries.length-added} were already in the pool).\n`+
+    `Pool now holds ${gradPool.length} founders from ${seeds.length} distinct run(s).\n\n`+
+    `Their gate was: ${st.gate}`;
+}
+
+document.getElementById('bGradExp').onclick=exportGraduates;
+document.getElementById('bGradImp').onclick=()=>document.getElementById('fGrad').click();
+document.getElementById('fGrad').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return;
+  const rd=new FileReader(); rd.onload=()=>importGraduates(String(rd.result)); rd.readAsText(f); e.target.value=''; };
+document.getElementById('bGradClr').onclick=()=>{ gradPool=[]; refreshGradUI(); assay.textContent='Graduate pool cleared.'; };
+refreshGradUI();
+
+layout(); initPop(); startLoop();
+</script>
+</body>
+</html>

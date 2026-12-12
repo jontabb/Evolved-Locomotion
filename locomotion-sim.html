@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<!--
+  EVOLVED LOCOMOTION — an artificial-life simulation
+  Step 1 — 2D side view, one-dimensional goal
+
+  Free to use, share and modify, commercially or otherwise, provided the
+  original is credited. Please credit as:
+
+      Evolved Locomotion — <ADD YOUR PROJECT URL HERE>
+
+  Licensed under the MIT Licence (full text below). The written notes and
+  guides that accompany this file are licensed separately, under Creative
+  Commons Attribution 4.0 International (CC BY 4.0).
+
+  ---------------------------------------------------------------------
+
+  Copyright (c) 2026 The Evolved Locomotion project
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Locomotion Sim — Step 1</title>
+<style>
+  :root{
+    --bg:#0c0e12; --panel:#13161d; --panel2:#191d26; --line:#252b38;
+    --tx:#dfe4ee; --tx2:#8e97ab; --acc:#6fd3c7; --acc2:#e0a355; --bad:#d8637a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);
+       font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  #wrap{display:grid;grid-template-columns:1fr 380px;height:100vh;}
+  #left{display:flex;flex-direction:column;min-width:0;}
+  #right{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px 14px 40px;}
+  canvas{display:block;background:#0a0c10;}
+  #champWrap{flex:0 0 auto;border-bottom:1px solid var(--line);position:relative;}
+  #popWrap{flex:1 1 auto;position:relative;overflow:hidden;}
+  .tag{position:absolute;top:6px;left:8px;font-size:11px;color:var(--tx2);
+       letter-spacing:.08em;text-transform:uppercase;pointer-events:none;}
+  h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx2);
+     margin:16px 0 8px;border-bottom:1px solid var(--line);padding-bottom:5px;}
+  h2:first-child{margin-top:0;}
+  .row{display:flex;align-items:center;gap:8px;margin:5px 0;}
+  .row label{flex:0 0 128px;color:var(--tx2);font-size:11.5px;}
+  .row input[type=range]{flex:1;min-width:0;accent-color:var(--acc);}
+  .row .val{flex:0 0 46px;text-align:right;font-variant-numeric:tabular-nums;font-size:11.5px;}
+  button{background:var(--panel2);color:var(--tx);border:1px solid var(--line);
+         border-radius:5px;padding:6px 10px;cursor:pointer;font-size:12px;}
+  button:hover{border-color:var(--acc);color:var(--acc);}
+  button.on{background:var(--acc);color:#06110f;border-color:var(--acc);font-weight:600;}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+  td{padding:2px 0;font-size:12px;}
+  td:last-child{text-align:right;color:var(--acc);}
+  td.k{color:var(--tx2);}
+  .chart{width:100%;height:74px;display:block;margin:2px 0 8px;background:var(--panel2);
+         border:1px solid var(--line);border-radius:4px;}
+  .cl{font-size:10.5px;color:var(--tx2);margin-top:6px;letter-spacing:.05em;text-transform:uppercase;}
+  #assay{font-size:11.5px;color:var(--tx2);white-space:pre-wrap;background:var(--panel2);
+         border:1px solid var(--line);border-radius:4px;padding:8px;min-height:40px;line-height:1.5;}
+  #assay b{color:var(--acc);font-weight:600;}
+  .note{font-size:11px;color:var(--tx2);line-height:1.5;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="left">
+    <div id="champWrap"><canvas id="champ"></canvas><div class="tag" id="champTag">champion</div></div>
+    <div id="popWrap"><canvas id="pop"></canvas></div>
+  </div>
+  <div id="right">
+    <h2>run</h2>
+    <div class="btns">
+      <button id="bWatch" class="on">watch</button>
+      <button id="bFast">fast</button>
+      <button id="bTurbo">turbo</button>
+      <button id="bPause">pause</button>
+      <button id="bReset">restart</button>
+    </div>
+    <table>
+      <tr><td class="k">generation</td><td id="mGen">0</td></tr>
+      <tr><td class="k">life tick</td><td id="mTick">0</td></tr>
+      <tr><td class="k">best fitness</td><td id="mBest">—</td></tr>
+      <tr><td class="k">mean fitness</td><td id="mMean">—</td></tr>
+      <tr><td class="k">best bait eaten</td><td id="mEat">—</td></tr>
+    </table>
+
+    <h2>world</h2>
+    <div class="row"><label>population</label><input type="range" id="sPop" min="16" max="96" step="8" value="48"><span class="val" id="vPop">48</span></div>
+    <div class="row"><label>lifetime (ticks)</label><input type="range" id="sLife" min="400" max="4000" step="100" value="1200"><span class="val" id="vLife">1200</span></div>
+    <div class="row"><label>bait distance</label><input type="range" id="sBait" min="2" max="14" step="0.5" value="5"><span class="val" id="vBait">5</span></div>
+    <div class="row"><label title="above 0 the bait flees — turns it from food into prey">bait drift</label><input type="range" id="sDrift" min="0" max="0.6" step="0.02" value="0"><span class="val" id="vDrift">0.00</span></div>
+    <div class="row"><label>energy cost</label><input type="range" id="sEnergy" min="0" max="1" step="0.02" value="0.10"><span class="val" id="vEnergy">0.10</span></div>
+    <div class="row"><label>gravity</label><input type="range" id="sGrav" min="0" max="20" step="0.5" value="9.8"><span class="val" id="vGrav">9.8</span></div>
+
+    <h2>evolution</h2>
+    <div class="row"><label>mutation rate</label><input type="range" id="sMut" min="0" max="0.5" step="0.01" value="0.12"><span class="val" id="vMut">0.12</span></div>
+    <div class="row"><label>mutation size</label><input type="range" id="sMutS" min="0.02" max="0.6" step="0.02" value="0.18"><span class="val" id="vMutS">0.18</span></div>
+    <div class="row"><label>structural rate</label><input type="range" id="sStruct" min="0" max="0.4" step="0.01" value="0.10"><span class="val" id="vStruct">0.10</span></div>
+    <div class="row"><label>plasticity allowed</label><input type="range" id="sPlast" min="0" max="1" step="1" value="1"><span class="val" id="vPlast">on</span></div>
+
+    <h2>trajectories</h2>
+    <div class="cl">fitness — best (teal) / mean (amber)</div>
+    <canvas class="chart" id="cFit"></canvas>
+    <div class="cl">plasticity |η| — mean of population</div>
+    <canvas class="chart" id="cEta"></canvas>
+    <div class="cl">morphology — nodes (teal) / actuated springs (amber)</div>
+    <canvas class="chart" id="cMorph"></canvas>
+    <div class="cl">within-life learning gain (last third vs first third)</div>
+    <canvas class="chart" id="cGain"></canvas>
+
+    <h2>assays</h2>
+    <div class="btns">
+      <button id="bAbl">ablate plasticity</button>
+      <button id="bNovel">novel bait regime</button>
+      <button id="bDump">dump champion</button>
+    </div>
+    <div id="assay">Run a few hundred generations, then ablate. Ablation re-runs the champion across six matched worlds with every learning rate forced to zero. That comparison, not the animation, is the test of whether within-life plasticity is doing any work.</div>
+
+    <h2>what is declared vs found</h2>
+    <div class="note">
+      <b>Declared:</b> point masses, springs, gravity, per-node ground friction, tanh neurons, a synapse, and one scalar reward (approach velocity, spiked on capture). Bait detection is given, as you specified.<br><br>
+      <b>Not declared:</b> bone vs muscle — a spring whose actuation gain is ≈0 is a bone, and mutation can carry a spring across that line in either direction; body plan; gait; <i>oscillation</i> — there is no CPG and no sine wave anywhere, so any rhythm has to be constructed out of recurrence and proprioceptive strain; whether to learn at all — η can evolve to zero and hardwire the gait; whether a synapse springs back toward its inherited value or runs away; and which direction to travel, since the bait respawns on a random side.
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+//=============================================================================
+// CONSTANTS — the genome's fixed address space. Slots may be inactive;
+// inactive slots still carry (and mutate) their genes, so structural mutation
+// is a flag flip rather than an index remap. Junk DNA is a feature here.
+//=============================================================================
+const MAXN = 12;              // node slots
+const MAXS = 24;              // spring slots
+const NH   = 8;               // hidden neurons
+const NGLOB= 6;               // global sensor channels
+
+// state vector column layout (length C)
+const COL_STRAIN = NGLOB;              // + spring slot
+const COL_HID    = NGLOB + MAXS;       // + hidden index
+const COL_OUT    = NGLOB + MAXS + NH;  // + spring slot
+const C          = NGLOB + MAXS + NH + MAXS;
+// post-neuron row layout (length P)
+const ROW_HID = 0;
+const ROW_OUT = NH;
+const P       = NH + MAXS;
+
+const DT      = 1/240;        // physics step
+const SUBSTEPS= 4;            // physics steps per control tick
+const GROUND_Y= 0;
+const EAT_R   = 0.4;
+
+//=============================================================================
+// SMALL UTILITIES
+//=============================================================================
+let seed = 12345;
+function rnd(){ seed = (seed*1664525 + 1013904223) >>> 0; return seed/4294967296; }
+function rn(){ return rnd()*2-1; }                    // uniform -1..1
+function gauss(){ return (rnd()+rnd()+rnd()+rnd()-2)*1.2; }
+const clamp = (v,a,b)=> v<a?a:(v>b?b:v);
+const lerp  = (a,b,t)=> a+(b-a)*t;
+
+//=============================================================================
+// GENOME
+//=============================================================================
+function emptyGenome(){
+  return {
+    nAct : new Uint8Array(MAXN),
+    nx   : new Float32Array(MAXN),
+    ny   : new Float32Array(MAXN),
+    nm   : new Float32Array(MAXN),   // mass
+    nf   : new Float32Array(MAXN),   // ground friction
+    sAct : new Uint8Array(MAXS),
+    si   : new Int32Array(MAXS),
+    sj   : new Int32Array(MAXS),
+    sk   : new Float32Array(MAXS),   // stiffness
+    sd   : new Float32Array(MAXS),   // damping
+    sr   : new Float32Array(MAXS),   // rest-length scale
+    sa   : new Float32Array(MAXS),   // actuation gain  (≈0 ⇒ bone)
+    W    : new Float32Array(P*C),    // synaptic weights (inherited, plastic within life)
+    eta  : new Float32Array(P),      // per-neuron learning rate
+    pA   : new Float32Array(P),      // hebbian  pre*post
+    pB   : new Float32Array(P),      // presynaptic
+    pC   : new Float32Array(P),      // postsynaptic
+    pD   : new Float32Array(P),      // bias / decay
+  };
+}
+
+function randomGenome(){
+  const g = emptyGenome();
+  // --- every slot gets genes, active or not ---
+  for(let i=0;i<MAXN;i++){
+    g.nx[i] = rn()*0.6;
+    g.ny[i] = 0.15 + rnd()*0.7;
+    g.nm[i] = 0.6 + rnd()*1.2;
+    g.nf[i] = 0.02 + rnd()*0.45;
+  }
+  for(let s=0;s<MAXS;s++){
+    g.si[s] = (rnd()*MAXN)|0;
+    g.sj[s] = (rnd()*MAXN)|0;
+    g.sk[s] = 60 + rnd()*400;
+    g.sd[s] = 0.6 + rnd()*4;
+    g.sr[s] = 0.85 + rnd()*0.3;
+    g.sa[s] = rn()*0.45;
+  }
+  for(let i=0;i<P*C;i++) g.W[i] = gauss()*0.7;
+  for(let p=0;p<P;p++){
+    g.eta[p] = rnd()*0.06;
+    g.pA[p]  = rn()*0.8;
+    g.pB[p]  = rn()*0.4;
+    g.pC[p]  = rn()*0.4;
+    g.pD[p]  = rnd()*0.5;
+  }
+  // --- activate a small starting body ---
+  const n = 3 + ((rnd()*3)|0);
+  for(let i=0;i<n;i++) g.nAct[i] = 1;
+  let s = 0;
+  for(let i=0;i<n && s<MAXS;i++)
+    for(let j=i+1;j<n && s<MAXS;j++){
+      if(j===i+1 || rnd()<0.6){ g.sAct[s]=1; g.si[s]=i; g.sj[s]=j; s++; }
+    }
+  return g;
+}
+
+function cloneGenome(g){
+  const o = emptyGenome();
+  for(const k in o) o[k].set(g[k]);
+  return o;
+}
+
+function crossover(a,b){
+  const g = emptyGenome();
+  // node slots inherited whole, so a node's geometry stays coherent
+  for(let i=0;i<MAXN;i++){
+    const p = rnd()<0.5 ? a : b;
+    g.nAct[i]=p.nAct[i]; g.nx[i]=p.nx[i]; g.ny[i]=p.ny[i];
+    g.nm[i]=p.nm[i];     g.nf[i]=p.nf[i];
+  }
+  for(let s=0;s<MAXS;s++){
+    const p = rnd()<0.5 ? a : b;
+    g.sAct[s]=p.sAct[s]; g.si[s]=p.si[s]; g.sj[s]=p.sj[s];
+    g.sk[s]=p.sk[s]; g.sd[s]=p.sd[s]; g.sr[s]=p.sr[s]; g.sa[s]=p.sa[s];
+  }
+  // weight matrix inherited by post-neuron row (a neuron's whole dendritic tree)
+  for(let r=0;r<P;r++){
+    const p = rnd()<0.5 ? a : b;
+    for(let c=0;c<C;c++) g.W[r*C+c] = p.W[r*C+c];
+    g.eta[r]=p.eta[r]; g.pA[r]=p.pA[r]; g.pB[r]=p.pB[r]; g.pC[r]=p.pC[r]; g.pD[r]=p.pD[r];
+  }
+  return g;
+}
+
+function mutate(g, rate, size, structRate){
+  const m = (v)=> rnd()<rate ? v + gauss()*size : v;
+  for(let i=0;i<MAXN;i++){
+    g.nx[i] = clamp(m(g.nx[i]), -1.4, 1.4);
+    g.ny[i] = clamp(m(g.ny[i]), 0.05, 1.6);
+    g.nm[i] = clamp(m(g.nm[i]*(1+ (rnd()<rate? gauss()*size*0.5:0))), 0.3, 3.0);
+    g.nf[i] = clamp(m(g.nf[i]), 0.005, 0.75);
+  }
+  for(let s=0;s<MAXS;s++){
+    g.sk[s] = clamp(g.sk[s]*(1 + (rnd()<rate? gauss()*size*0.6:0)), 30, 700);
+    g.sd[s] = clamp(m(g.sd[s]), 0.2, 8);
+    g.sr[s] = clamp(m(g.sr[s]*0.5+g.sr[s]*0.5), 0.7, 1.35);
+    if(rnd()<rate) g.sr[s] = clamp(g.sr[s] + gauss()*size*0.3, 0.7, 1.35);
+    g.sa[s] = clamp(m(g.sa[s]), -0.6, 0.6);   // can cross zero: muscle ⇄ bone
+  }
+  // weights + plasticity rules
+  const wr = rate*0.7;
+  for(let i=0;i<P*C;i++) if(rnd()<wr) g.W[i] = clamp(g.W[i] + gauss()*size*1.2, -4, 4);
+  for(let p=0;p<P;p++){
+    if(rnd()<rate) g.eta[p] = clamp(g.eta[p] + gauss()*size*0.05, 0, 0.35);
+    if(rnd()<rate) g.pA[p]  = clamp(g.pA[p]  + gauss()*size, -2, 2);
+    if(rnd()<rate) g.pB[p]  = clamp(g.pB[p]  + gauss()*size, -2, 2);
+    if(rnd()<rate) g.pC[p]  = clamp(g.pC[p]  + gauss()*size, -2, 2);
+    if(rnd()<rate) g.pD[p]  = clamp(g.pD[p]  + gauss()*size*0.5, -0.2, 1.5);
+  }
+  // structural
+  if(rnd()<structRate){                     // toggle a node
+    const i = (rnd()*MAXN)|0;
+    if(g.nAct[i]){ if(countN(g)>3) g.nAct[i]=0; }
+    else { g.nAct[i]=1; g.nx[i]=rn()*0.8; g.ny[i]=0.1+rnd()*0.8; }
+  }
+  if(rnd()<structRate){                     // toggle a spring
+    const s = (rnd()*MAXS)|0;
+    if(g.sAct[s]) g.sAct[s]=0;
+    else{
+      const act=[]; for(let i=0;i<MAXN;i++) if(g.nAct[i]) act.push(i);
+      if(act.length>1){
+        let i=act[(rnd()*act.length)|0], j=act[(rnd()*act.length)|0];
+        if(i!==j){ g.sAct[s]=1; g.si[s]=i; g.sj[s]=j; }
+      }
+    }
+  }
+  if(rnd()<structRate){                     // rewire a spring endpoint
+    const act=[]; for(let i=0;i<MAXN;i++) if(g.nAct[i]) act.push(i);
+    const s=(rnd()*MAXS)|0;
+    if(g.sAct[s] && act.length>1){
+      const nn = act[(rnd()*act.length)|0];
+      if(rnd()<0.5){ if(nn!==g.sj[s]) g.si[s]=nn; } else { if(nn!==g.si[s]) g.sj[s]=nn; }
+    }
+  }
+  return g;
+}
+function countN(g){ let c=0; for(let i=0;i<MAXN;i++) c+=g.nAct[i]; return c; }
+
+//=============================================================================
+// BODY — runtime instance of a genome, with its own private world+bait
+//=============================================================================
+function makeBody(g){
+  return {
+    g,
+    px:new Float32Array(MAXN), py:new Float32Array(MAXN),
+    vx:new Float32Array(MAXN), vy:new Float32Array(MAXN),
+    L0:new Float32Array(MAXS), Lt:new Float32Array(MAXS), Lc:new Float32Array(MAXS),
+    contact:new Uint8Array(MAXN),
+    nodes:[], springs:[],            // active index lists
+    cols:new Int32Array(C), nCols:0, // active state columns
+    rows:new Int32Array(P), nRows:0, // active post neurons
+    st:new Float32Array(C),          // state vector
+    w:new Float32Array(P*C),         // plastic copy of W
+    baitX:0, comX:0, comY:0, comVX:0,
+    prevD:0, reward:0, eaten:0, progress:0, energy:0,
+    fit:0, dead:false,
+    seg:[0,0,0], segIdx:0,           // progress accrued in each third of life
+  };
+}
+
+function compile(b){
+  const g=b.g;
+  b.nodes.length=0; b.springs.length=0;
+  for(let s=0;s<MAXS;s++){
+    if(g.sAct[s] && g.nAct[g.si[s]] && g.nAct[g.sj[s]] && g.si[s]!==g.sj[s]) b.springs.push(s);
+  }
+  // A node with no spring is not part of the body. Without this it would sit
+  // on the ground as a free particle that still contributes mass to the centre
+  // of mass — dead weight the organism cannot move and did not choose.
+  const used=new Uint8Array(MAXN);
+  for(const s of b.springs){ used[g.si[s]]=1; used[g.sj[s]]=1; }
+  for(let i=0;i<MAXN;i++) if(g.nAct[i] && used[i]) b.nodes.push(i);
+  // active columns
+  let c=0;
+  for(let k=0;k<NGLOB;k++) b.cols[c++]=k;
+  for(const s of b.springs) b.cols[c++]=COL_STRAIN+s;
+  for(let h=0;h<NH;h++)     b.cols[c++]=COL_HID+h;
+  for(const s of b.springs) b.cols[c++]=COL_OUT+s;
+  b.nCols=c;
+  // active rows
+  let r=0;
+  for(let h=0;h<NH;h++)     b.rows[r++]=ROW_HID+h;
+  for(const s of b.springs) b.rows[r++]=ROW_OUT+s;
+  b.nRows=r;
+}
+
+function resetBody(b, baitDist){
+  const g=b.g;
+  compile(b);
+  if(b.nodes.length<2){ b.dead=true; b.fit=-1000; return; }
+  // place: body-local coords, then drop so lowest node sits on the ground
+  let minY=1e9;
+  for(const i of b.nodes) minY = Math.min(minY, g.ny[i]);
+  for(const i of b.nodes){
+    b.px[i]=g.nx[i]; b.py[i]=g.ny[i]-minY+0.06;
+    b.vx[i]=0; b.vy[i]=0; b.contact[i]=0;
+  }
+  for(const s of b.springs){
+    const i=g.si[s], j=g.sj[s];
+    const dx=b.px[i]-b.px[j], dy=b.py[i]-b.py[j];
+    const d=Math.max(0.05,Math.hypot(dx,dy));
+    b.L0[s]=d*g.sr[s]; b.Lt[s]=b.L0[s]; b.Lc[s]=d;
+  }
+  b.st.fill(0);
+  b.w.set(g.W);                       // learning restarts every life
+  b.baitX = (rnd()<0.5?1:-1)*baitDist;
+  b.comX=0; b.comY=0; b.comVX=0;
+  b.prevD=Math.abs(b.baitX);
+  b.reward=0; b.eaten=0; b.progress=0; b.energy=0; b.fit=0; b.dead=false;
+  b.seg=[0,0,0]; b.segIdx=0;
+}
+
+function updateCOM(b){
+  const g=b.g; let mx=0,my=0,mv=0,mt=0;
+  for(const i of b.nodes){ const m=g.nm[i]; mx+=b.px[i]*m; my+=b.py[i]*m; mv+=b.vx[i]*m; mt+=m; }
+  if(mt<=0){ b.dead=true; return; }
+  b.comX=mx/mt; b.comY=my/mt; b.comVX=mv/mt;
+}
+
+//=============================================================================
+// CONTROLLER — one recurrent pass, then a reward-modulated plasticity pass.
+// No oscillator is provided. Any rhythm has to be constructed by the network.
+//=============================================================================
+function think(b, plasticOn){
+  const g=b.g, st=b.st, w=b.w;
+  // ---- sensors ----
+  const dx = b.baitX - b.comX;
+  st[0]=1;
+  st[1]=clamp(dx/3,-1,1);
+  st[2]=Math.exp(-Math.abs(dx)/3)*2-1;
+  st[3]=clamp(b.comVX,-1,1);
+  let ct=0; for(const i of b.nodes) ct+=b.contact[i];
+  st[4]= b.nodes.length ? (2*ct/b.nodes.length - 1) : -1;
+  st[5]=b.reward;
+  for(const s of b.springs) st[COL_STRAIN+s]=clamp((b.Lc[s]/b.L0[s]-1)*3,-1,1);
+
+  // ---- recurrent pass (synchronous: reads previous activations) ----
+  const nR=b.nRows, nC=b.nCols, rows=b.rows, cols=b.cols;
+  const out=think._buf || (think._buf=new Float32Array(P));
+  for(let ri=0; ri<nR; ri++){
+    const r=rows[ri], base=r*C;
+    let sum=0;
+    for(let ci=0; ci<nC; ci++){ const c=cols[ci]; sum += w[base+c]*st[c]; }
+    out[r]=Math.tanh(sum);
+  }
+  // ---- plasticity ----
+  //   Δw = η·[ r·(A·pre·post + B·pre + C·post)  +  D·(W₀ − w) ]
+  // The last term is homeostasis: a pull back toward the inherited weight.
+  // D is a gene, so a lineage can choose pure runaway Hebb (D=0), a synapse
+  // that springs back when unrewarded (D>0), or instability (D<0). Nothing
+  // here decides which is correct.
+  if(plasticOn){
+    const r_=b.reward, W0=g.W;
+    for(let ri=0; ri<nR; ri++){
+      const r=rows[ri], eta=g.eta[r];
+      if(eta<1e-4) continue;                 // this neuron evolved not to learn
+      const base=r*C, post=out[r];
+      const A=g.pA[r],B=g.pB[r],Cc=g.pC[r],D=g.pD[r];
+      const hebbOn = r_!==0;
+      for(let ci=0; ci<nC; ci++){
+        const c=cols[ci], pre=st[c], idx=base+c, wv=w[idx];
+        let d = D*(W0[idx]-wv);
+        if(hebbOn) d += r_*(A*pre*post + B*pre + Cc*post);
+        let v = wv + eta*d;
+        w[idx] = v>4?4:(v<-4?-4:v);
+      }
+    }
+  }
+  // ---- commit activations & drive muscles ----
+  for(let h=0;h<NH;h++) st[COL_HID+h]=out[ROW_HID+h];
+  for(const s of b.springs){
+    const o=out[ROW_OUT+s];
+    st[COL_OUT+s]=o;
+    b.Lt[s]=b.L0[s]*(1+g.sa[s]*o);
+  }
+}
+
+//=============================================================================
+// PHYSICS
+//=============================================================================
+function physics(b, grav){
+  const g=b.g;
+  for(let sub=0; sub<SUBSTEPS; sub++){
+    // spring forces
+    for(const s of b.springs){
+      const i=g.si[s], j=g.sj[s];
+      let dx=b.px[j]-b.px[i], dy=b.py[j]-b.py[i];
+      let d=Math.hypot(dx,dy);
+      if(d<1e-4){ d=1e-4; dx=1e-4; dy=0; }
+      b.Lc[s]=d;
+      const ux=dx/d, uy=dy/d;
+      const rvx=b.vx[j]-b.vx[i], rvy=b.vy[j]-b.vy[i];
+      const rv = rvx*ux + rvy*uy;
+      const f = g.sk[s]*(d-b.Lt[s]) + g.sd[s]*rv;
+      const fx=f*ux, fy=f*uy;
+      const mi=g.nm[i], mj=g.nm[j];
+      b.vx[i]+= fx/mi*DT; b.vy[i]+= fy/mi*DT;
+      b.vx[j]-= fx/mj*DT; b.vy[j]-= fy/mj*DT;
+    }
+    // gravity, integrate, ground
+    for(const i of b.nodes){
+      b.vy[i] -= grav*DT;
+      b.vx[i] *= 0.9995; b.vy[i] *= 0.9995;
+      b.px[i] += b.vx[i]*DT;
+      b.py[i] += b.vy[i]*DT;
+      if(b.py[i] < GROUND_Y+0.03){
+        b.py[i] = GROUND_Y+0.03;
+        if(b.vy[i]<0) b.vy[i] *= -0.05;
+        b.vx[i] *= (1 - g.nf[i]);
+        b.contact[i]=1;
+      } else b.contact[i]=0;
+      // blow-up guard
+      if(!isFinite(b.px[i]) || !isFinite(b.py[i]) || Math.abs(b.vx[i])>200 || Math.abs(b.vy[i])>200){
+        b.dead=true; return;
+      }
+    }
+  }
+}
+
+//=============================================================================
+// ONE CONTROL TICK OF ONE BODY
+//=============================================================================
+function tickBody(b, cfg, t){
+  if(b.dead) return;
+  const g=b.g;
+  updateCOM(b);
+  if(b.dead) return;
+  think(b, cfg.plastic);
+  physics(b, cfg.grav);
+  if(b.dead) return;
+  updateCOM(b);
+
+  // bait drift (slow flight from the organism)
+  if(cfg.drift>0){
+    const dir = Math.sign(b.baitX-b.comX)||1;
+    b.baitX += dir*cfg.drift*(1/60);
+  }
+  // reward = approach velocity, spiked on capture
+  const d = Math.abs(b.baitX - b.comX);
+  const approach = b.prevD - d;
+  b.prevD = d;
+  b.progress += approach;
+  b.seg[b.segIdx] += approach;
+  let r = clamp(approach*25, -1, 1);
+
+  if(d < EAT_R){
+    b.eaten++;
+    r = 1;
+    b.baitX = b.comX + (rnd()<0.5?1:-1)*cfg.baitDist;   // may land behind: turning matters
+    b.prevD = Math.abs(b.baitX-b.comX);
+  }
+  b.reward = r;
+
+  // metabolic cost of holding muscles away from rest
+  let e=0;
+  for(const s of b.springs) e += Math.abs(b.Lt[s]-b.L0[s])*g.sk[s];
+  b.energy += e*(1/60)*0.001;
+
+  b.fit = b.eaten*40 + b.progress*3 - b.energy*cfg.energyW;
+}
+
+//=============================================================================
+// POPULATION
+//=============================================================================
+const cfg = {
+  pop:48, life:1200, baitDist:5, drift:0.00, energyW:0.10, grav:9.8,
+  mut:0.12, mutS:0.18, struct:0.10, plastic:true,
+};
+let bodies=[], gen=0, tick=0, running=true, speed='watch', champIdx=0;
+const hist = { best:[], mean:[], eta:[], nodes:[], musc:[], gain:[] };
+let bestEverGenome=null, bestEverFit=-1e9;
+
+function initPop(){
+  bodies=[]; gen=0; tick=0;
+  hist.best.length=hist.mean.length=hist.eta.length=0;
+  hist.nodes.length=hist.musc.length=hist.gain.length=0;
+  bestEverGenome=null; bestEverFit=-1e9;
+  for(let i=0;i<cfg.pop;i++) bodies.push(makeBody(randomGenome()));
+  for(const b of bodies) resetBody(b, cfg.baitDist);
+}
+
+function stepAll(){
+  const third = cfg.life/3;
+  const si = tick<third?0:(tick<2*third?1:2);
+  for(const b of bodies){ b.segIdx=si; tickBody(b,cfg,tick); }
+  tick++;
+  if(tick>=cfg.life) nextGeneration();
+}
+
+function nextGeneration(){
+  for(const b of bodies) if(b.dead) b.fit = -1000;
+  const sorted = bodies.slice().sort((a,b)=>b.fit-a.fit);
+  const best = sorted[0];
+  let mean=0; for(const b of bodies) mean+=b.fit; mean/=bodies.length;
+
+  // --- statistics ---
+  let etaSum=0, etaN=0, nodeSum=0, muscSum=0, gainSum=0, gainN=0;
+  for(const b of bodies){
+    for(let p=0;p<P;p++){ etaSum+=b.g.eta[p]; etaN++; }
+    nodeSum += b.nodes.length;
+    let mus=0; for(const s of b.springs) if(Math.abs(b.g.sa[s])>0.05) mus++;
+    muscSum += mus;
+    if(!b.dead){
+      const a=b.seg[0], c=b.seg[2];
+      gainSum += (c-a)/(Math.abs(a)+1); gainN++;
+    }
+  }
+  hist.best.push(best.fit);
+  hist.mean.push(mean);
+  hist.eta.push(etaSum/etaN);
+  hist.nodes.push(nodeSum/bodies.length);
+  hist.musc.push(muscSum/bodies.length);
+  hist.gain.push(gainN?gainSum/gainN:0);
+  for(const k in hist) if(hist[k].length>4000) hist[k].shift();
+
+  if(best.fit>bestEverFit){ bestEverFit=best.fit; bestEverGenome=cloneGenome(best.g); }
+
+  // --- selection: tournament, plus two unmutated copies of the leader that
+  //     will be RE-EVALUATED next generation (no frozen elite snapshots) ---
+  const nextG=[];
+  nextG.push(cloneGenome(sorted[0].g));
+  nextG.push(cloneGenome(sorted[0].g));
+  const pick = ()=>{
+    let bst=null;
+    for(let k=0;k<3;k++){ const c=bodies[(rnd()*bodies.length)|0]; if(!bst||c.fit>bst.fit) bst=c; }
+    return bst.g;
+  };
+  while(nextG.length<cfg.pop){
+    const a=pick(), b=pick();
+    const child = rnd()<0.7 ? crossover(a,b) : cloneGenome(a);
+    nextG.push(mutate(child, cfg.mut, cfg.mutS, cfg.struct));
+  }
+  bodies = nextG.map(makeBody);
+  for(const b of bodies) resetBody(b, cfg.baitDist);
+  gen++; tick=0;
+}
+
+//=============================================================================
+// HEADLESS EVALUATION (assays)
+//=============================================================================
+// One organism, one world, headless. `trials` different worlds are averaged,
+// because a single run is dominated by which side the bait happened to start on.
+function evaluate(genome, opts, trials){
+  const o = Object.assign({}, cfg, opts||{});
+  const n = trials || 6;
+  const savedSeed = seed;
+  let fit=0, eaten=0, dead=0, seg=[0,0,0], fits=[];
+  for(let k=0;k<n;k++){
+    const b = makeBody(cloneGenome(genome));
+    if(o.noPlast) for(let p=0;p<P;p++) b.g.eta[p]=0;
+    seed = 1000003 + k*7919;              // same world k for every condition
+    resetBody(b, o.baitDist);
+    const third=o.life/3;
+    for(let t=0;t<o.life;t++){
+      b.segIdx = t<third?0:(t<2*third?1:2);
+      tickBody(b,o,t);
+      if(b.dead) break;
+    }
+    fit+=b.fit; fits.push(b.fit); eaten+=b.eaten; if(b.dead) dead++;
+    for(let i=0;i<3;i++) seg[i]+=b.seg[i]/n;
+  }
+  seed = savedSeed;
+  const mean=fit/n;
+  let sd=0; for(const f of fits) sd+=(f-mean)*(f-mean);
+  sd=Math.sqrt(sd/n);
+  return { fit:mean, sd, eaten:eaten/n, dead, seg, n };
+}
+
+//=============================================================================
+// RENDERING
+//=============================================================================
+const champC=document.getElementById('champ'), champX=champC.getContext('2d');
+const popC  =document.getElementById('pop'),   popX  =popC.getContext('2d');
+function fit(c){
+  const p=c.parentElement, dpr=Math.min(2,devicePixelRatio||1);
+  c.width=p.clientWidth*dpr; c.height=p.clientHeight*dpr;
+  c.style.width=p.clientWidth+'px'; c.style.height=p.clientHeight+'px';
+  return dpr;
+}
+function layout(){
+  const w=document.getElementById('champWrap');
+  w.style.height = Math.max(190, Math.min(320, innerHeight*0.36))+'px';
+  fit(champC); fit(popC);
+}
+addEventListener('resize', layout);
+
+function bodyExtent(b){
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const i of b.nodes){
+    if(b.px[i]<x0)x0=b.px[i]; if(b.px[i]>x1)x1=b.px[i];
+    if(b.py[i]<y0)y0=b.py[i]; if(b.py[i]>y1)y1=b.py[i];
+  }
+  if(x0>x1) return {w:1,h:1};
+  return { w:Math.max(0.5,x1-x0), h:Math.max(0.5,y1-y0) };
+}
+
+// Draws one organism centred on its own centre of mass, with the ground
+// scrolling underneath so that translation is legible even though the camera
+// tracks the body. Bait off the edge becomes an edge marker with its distance.
+function drawBody(x, b, ox, oy, availW, availH, detail, dpr){
+  const g=b.g;
+  const ex=bodyExtent(b);
+  const scale = clamp(Math.min(availW/(ex.w+1.4), availH/(ex.h+0.5)), 6, 300);
+  const X = (i)=> ox + (b.px[i]-b.comX)*scale;
+  const Y = (i)=> oy - b.py[i]*scale;
+
+  // ground: filled substrate + parallax texture. The fill matters — evolved
+  // bodies often lie flat, and an unfilled ground line is indistinguishable
+  // from a spring resting on it.
+  x.fillStyle='#141822';
+  x.fillRect(ox-availW*2, oy, availW*4, availH*2+400);
+  x.strokeStyle='#394152'; x.lineWidth=1.5*dpr;
+  x.beginPath(); x.moveTo(ox-availW*2, oy); x.lineTo(ox+availW*2, oy); x.stroke();
+  {
+    x.strokeStyle='#232a38'; x.lineWidth=1*dpr;
+    const step=Math.max(10*dpr, scale*0.45);
+    let off=(-b.comX*scale)%step; if(off<0) off+=step;
+    x.beginPath();
+    for(let px=ox-availW*1.05+off; px<ox+availW*1.05; px+=step){
+      x.moveTo(px,oy+1); x.lineTo(px-6*dpr,oy+9*dpr);
+    }
+    x.stroke();
+  }
+
+  // bait, or an edge marker pointing at it
+  const bx = ox + (b.baitX-b.comX)*scale, by = oy - scale*0.13;
+  const lo = ox-availW*0.98, hi = ox+availW*0.98;
+  if(bx>lo && bx<hi){
+    const grd=x.createRadialGradient(bx,by,0,bx,by,Math.max(8*dpr,scale*0.4));
+    grd.addColorStop(0,'rgba(224,163,85,0.9)'); grd.addColorStop(1,'rgba(224,163,85,0)');
+    x.fillStyle=grd; x.beginPath(); x.arc(bx,by,Math.max(8*dpr,scale*0.4),0,6.2832); x.fill();
+    x.fillStyle='#f0b768';
+    x.beginPath(); x.arc(bx,by,Math.max(2*dpr,scale*0.07),0,6.2832); x.fill();
+  } else {
+    const dir = bx<lo ? -1 : 1, mx = dir<0 ? lo : hi;
+    x.fillStyle='#e0a355';
+    x.beginPath();
+    x.moveTo(mx+dir*7*dpr, by); x.lineTo(mx-dir*5*dpr, by-6*dpr); x.lineTo(mx-dir*5*dpr, by+6*dpr);
+    x.closePath(); x.fill();
+    if(detail){
+      x.font=`${11*dpr}px ui-monospace,monospace`; x.textAlign=dir<0?'left':'right';
+      x.fillText(Math.abs(b.baitX-b.comX).toFixed(1), mx-dir*12*dpr, by-10*dpr);
+      x.textAlign='left';
+    }
+  }
+
+  // dark halo pass, so springs lying flat on the substrate stay readable
+  x.strokeStyle='#0a0c10'; x.lineCap='round';
+  for(const s of b.springs){
+    const a=Math.abs(g.sa[s]);
+    x.lineWidth=Math.max(1.4*dpr, scale*(a<0.05?0.022*(0.5+g.sk[s]/700):0.034*(0.4+a*1.6)))+3*dpr;
+    x.beginPath(); x.moveTo(X(g.si[s]),Y(g.si[s])); x.lineTo(X(g.sj[s]),Y(g.sj[s])); x.stroke();
+  }
+  // springs: what the genes made them, not what they were declared to be
+  for(const s of b.springs){
+    const i=g.si[s], j=g.sj[s];
+    const a=Math.abs(g.sa[s]);
+    const strain=clamp((b.Lc[s]/b.L0[s]-1)*2.2,-1,1);
+    if(a<0.05){                                  // bone: no actuation gain
+      x.strokeStyle='#818da3';
+      x.lineWidth=Math.max(1.2*dpr, scale*0.022*(0.5+g.sk[s]/700));
+    } else {                                     // muscle: red shortened, teal lengthened
+      const t=(strain+1)/2;
+      x.strokeStyle=`rgb(${Math.round(lerp(224,58,t))},${Math.round(lerp(72,206,t))},${Math.round(lerp(96,190,t))})`;
+      x.lineWidth=Math.max(1.4*dpr, scale*0.034*(0.4+a*1.6));
+    }
+    x.beginPath(); x.moveTo(X(i),Y(i)); x.lineTo(X(j),Y(j)); x.stroke();
+  }
+  // nodes: radius by mass, brightness by ground friction, ringed when in contact
+  for(const i of b.nodes){
+    const f=g.nf[i]/0.75, r=Math.max(1.8*dpr, scale*0.038*Math.sqrt(g.nm[i]));
+    x.fillStyle='#0a0c10';
+    x.beginPath(); x.arc(X(i),Y(i),r+1.6*dpr,0,6.2832); x.fill();
+    x.fillStyle = `rgb(${Math.round(96+f*150)},${Math.round(178-f*90)},${Math.round(186-f*60)})`;
+    x.beginPath(); x.arc(X(i),Y(i),r,0,6.2832); x.fill();
+    if(b.contact[i]){
+      x.strokeStyle='rgba(240,183,104,0.85)'; x.lineWidth=1.4*dpr;
+      x.beginPath(); x.arc(X(i),Y(i),r+2.5*dpr,0,6.2832); x.stroke();
+    }
+  }
+}
+
+function render(){
+  const dpr=Math.min(2,devicePixelRatio||1);
+  // ---------- champion ----------
+  let ci=0, bf=-1e18;
+  for(let i=0;i<bodies.length;i++) if(!bodies[i].dead && bodies[i].fit>bf){ bf=bodies[i].fit; ci=i; }
+  champIdx=ci;
+  const b=bodies[ci];
+  const W=champC.width, H=champC.height;
+  champX.fillStyle='#0a0c10'; champX.fillRect(0,0,W,H);
+  drawBody(champX, b, W*0.5, H*0.84, W*0.5, H*0.62, true, dpr);
+  document.getElementById('champTag').textContent =
+    `champion · ${b.nodes.length} nodes · ${b.springs.length} springs · fit ${b.fit.toFixed(1)} · eaten ${b.eaten}`;
+
+  // ---------- population grid ----------
+  const w2=popC.width, h2=popC.height;
+  popX.fillStyle='#0a0c10'; popX.fillRect(0,0,w2,h2);
+  const order=bodies.map((bb,i)=>i).sort((a,c)=>bodies[c].fit-bodies[a].fit);
+  const cols=4, rows=3, n=Math.min(cols*rows, bodies.length);
+  const cw=w2/cols, ch=h2/rows;
+  popX.font=`${10*dpr}px ui-monospace,monospace`;
+  for(let k=0;k<n;k++){
+    const bb=bodies[order[k]];
+    const cx=(k%cols)*cw, cy=((k/cols)|0)*ch;
+    popX.save();
+    popX.beginPath(); popX.rect(cx+2,cy+2,cw-4,ch-4); popX.clip();
+    popX.strokeStyle='#161b25'; popX.lineWidth=1*dpr; popX.strokeRect(cx+2,cy+2,cw-4,ch-4);
+    if(!bb.dead) drawBody(popX, bb, cx+cw*0.5, cy+ch*0.80, cw*0.46, ch*0.56, false, dpr);
+    popX.fillStyle = k===0 ? '#6fd3c7' : '#4d566b';
+    popX.fillText(`#${k+1}  ${bb.dead?'dead':bb.fit.toFixed(0)}  ${bb.eaten}●`, cx+8*dpr, cy+15*dpr);
+    popX.restore();
+  }
+}
+
+// --------- charts ---------
+function chart(id, series){
+  const c=document.getElementById(id);
+  const dpr=Math.min(2,devicePixelRatio||1);
+  if(c.width!==c.clientWidth*dpr){ c.width=c.clientWidth*dpr; c.height=c.clientHeight*dpr; }
+  const x=c.getContext('2d'), W=c.width, H=c.height;
+  x.fillStyle='#191d26'; x.fillRect(0,0,W,H);
+  let lo=1e18, hi=-1e18;
+  for(const s of series) for(const v of s.d){ if(v<lo)lo=v; if(v>hi)hi=v; }
+  if(!isFinite(lo)){ return; }
+  if(hi-lo<1e-9){ hi=lo+1; lo-=1; }
+  const pad=(hi-lo)*0.1; lo-=pad; hi+=pad;
+  if(lo<0 && hi>0){                       // zero line
+    const zy=H-((0-lo)/(hi-lo))*H;
+    x.strokeStyle='#2b3242'; x.lineWidth=1;
+    x.beginPath(); x.moveTo(0,zy); x.lineTo(W,zy); x.stroke();
+  }
+  for(const s of series){
+    const d=s.d; if(d.length<2) continue;
+    x.strokeStyle=s.c; x.lineWidth=1.5*dpr; x.beginPath();
+    for(let i=0;i<d.length;i++){
+      const px=(i/(d.length-1))*W, py=H-((d[i]-lo)/(hi-lo))*H;
+      i?x.lineTo(px,py):x.moveTo(px,py);
+    }
+    x.stroke();
+  }
+  x.fillStyle='#69728a'; x.font=`${10*dpr}px ui-monospace,monospace`;
+  x.fillText(hi.toFixed(2), 4*dpr, 11*dpr);
+  x.fillText(lo.toFixed(2), 4*dpr, H-4*dpr);
+}
+function drawCharts(){
+  chart('cFit',  [{d:hist.best,c:'#6fd3c7'},{d:hist.mean,c:'#e0a355'}]);
+  chart('cEta',  [{d:hist.eta,c:'#6fd3c7'}]);
+  chart('cMorph',[{d:hist.nodes,c:'#6fd3c7'},{d:hist.musc,c:'#e0a355'}]);
+  chart('cGain', [{d:hist.gain,c:'#6fd3c7'}]);
+}
+
+//=============================================================================
+// MAIN LOOP
+//=============================================================================
+let lastChart=0;
+function frame(){
+  if(running){
+    if(speed==='watch'){ stepAll(); }
+    else if(speed==='fast'){ for(let i=0;i<8 && running;i++) stepAll(); }
+    else {
+      const t0=performance.now();
+      while(performance.now()-t0 < 26) { for(let i=0;i<20;i++) stepAll(); }
+    }
+  }
+  if(speed!=='turbo' || (gen%4===0)) render();
+  const now=performance.now();
+  if(now-lastChart>400){ lastChart=now; drawCharts(); updateReadout(); }
+  requestAnimationFrame(frame);
+}
+function updateReadout(){
+  document.getElementById('mGen').textContent=gen;
+  document.getElementById('mTick').textContent=tick;
+  const L=hist.best.length;
+  document.getElementById('mBest').textContent = L? hist.best[L-1].toFixed(1):'—';
+  document.getElementById('mMean').textContent = L? hist.mean[L-1].toFixed(1):'—';
+  let me=0; for(const b of bodies) me=Math.max(me,b.eaten);
+  document.getElementById('mEat').textContent = me;
+}
+
+//=============================================================================
+// UI
+//=============================================================================
+function bind(sid, vid, key, fmt){
+  const s=document.getElementById(sid), v=document.getElementById(vid);
+  const upd=()=>{ cfg[key]=parseFloat(s.value); v.textContent=fmt?fmt(cfg[key]):s.value; };
+  s.addEventListener('input',upd); upd();
+}
+bind('sLife','vLife','life');
+bind('sBait','vBait','baitDist');
+bind('sDrift','vDrift','drift',v=>v.toFixed(2));
+bind('sEnergy','vEnergy','energyW',v=>v.toFixed(2));
+bind('sGrav','vGrav','grav',v=>v.toFixed(1));
+bind('sMut','vMut','mut',v=>v.toFixed(2));
+bind('sMutS','vMutS','mutS',v=>v.toFixed(2));
+bind('sStruct','vStruct','struct',v=>v.toFixed(2));
+{
+  const s=document.getElementById('sPlast'), v=document.getElementById('vPlast');
+  const u=()=>{ cfg.plastic = s.value==='1'; v.textContent=cfg.plastic?'on':'off'; };
+  s.addEventListener('input',u); u();
+}
+{
+  const s=document.getElementById('sPop'), v=document.getElementById('vPop');
+  s.addEventListener('input',()=>{ cfg.pop=parseInt(s.value); v.textContent=s.value; });
+}
+const sb={watch:'bWatch',fast:'bFast',turbo:'bTurbo'};
+for(const k in sb) document.getElementById(sb[k]).onclick=()=>{
+  speed=k; running=true;
+  for(const kk in sb) document.getElementById(sb[kk]).classList.toggle('on', kk===k);
+  document.getElementById('bPause').classList.remove('on');
+};
+document.getElementById('bPause').onclick=(e)=>{
+  running=!running; e.target.classList.toggle('on', !running);
+};
+document.getElementById('bReset').onclick=()=>{ seed=(Date.now()>>>0)||7; initPop(); };
+
+const assay=document.getElementById('assay');
+document.getElementById('bAbl').onclick=()=>{
+  const g = bestEverGenome || bodies[champIdx].g;
+  const on  = evaluate(g,{noPlast:false});
+  const off = evaluate(g,{noPlast:true});
+  const d = on.fit-off.fit;
+  const pct = Math.abs(off.fit)>1e-6 ? (d/Math.abs(off.fit)*100) : 0;
+  let etaSum=0; for(let p=0;p<P;p++) etaSum+=g.eta[p];
+  assay.innerHTML =
+    `<b>ABLATION — plasticity on vs off</b>\n`+
+    `same genome, ${on.n} worlds each, matched pairwise.\n\n`+
+    `plastic   fit <b>${on.fit.toFixed(1)}</b> ±${on.sd.toFixed(0)}  eaten ${on.eaten.toFixed(1)}  thirds ${on.seg.map(v=>v.toFixed(1)).join(' / ')}\n`+
+    `ablated   fit <b>${off.fit.toFixed(1)}</b> ±${off.sd.toFixed(0)}  eaten ${off.eaten.toFixed(1)}  thirds ${off.seg.map(v=>v.toFixed(1)).join(' / ')}\n\n`+
+    `Δ = ${d>=0?'+':''}${d.toFixed(1)} (${pct>=0?'+':''}${pct.toFixed(0)}%)   Σ|η| = ${etaSum.toFixed(3)}\n\n`+
+    (Math.abs(d) < Math.max(on.sd,off.sd)*0.6
+      ? `Δ is inside the run-to-run spread — learning is doing no measurable work — this lineage hardwired its gait. That is a legitimate evolved answer, not a bug.`
+      : (d>0 ? `Within-life plasticity is carrying real load. Check the thirds: if the last third beats the first, it improved during the life.`
+             : `Plasticity is actively hurting this genome. Expect η to be under selection to fall.`));
+};
+document.getElementById('bNovel').onclick=()=>{
+  const g = bestEverGenome || bodies[champIdx].g;
+  const home = evaluate(g,{});
+  const far  = evaluate(g,{baitDist:cfg.baitDist*2.2});
+  const flee = evaluate(g,{drift:cfg.drift+0.35});
+  const heavy= evaluate(g,{grav:cfg.grav*1.4});
+  assay.innerHTML =
+    `<b>NOVEL REGIME CHALLENGE</b>\nchampion under conditions it never evolved in.\n\n`+
+    `familiar        fit <b>${home.fit.toFixed(1)}</b>  eaten ${home.eaten.toFixed(1)}\n`+
+    `bait 2.2× far   fit <b>${far.fit.toFixed(1)}</b>  eaten ${far.eaten.toFixed(1)}\n`+
+    `bait flees      fit <b>${flee.fit.toFixed(1)}</b>  eaten ${flee.eaten.toFixed(1)}\n`+
+    `gravity 1.4×    fit <b>${heavy.fit.toFixed(1)}</b>  eaten ${heavy.eaten.toFixed(1)}\n\n`+
+    `Graceful degradation suggests a general gait. A cliff suggests a trick fitted to one distance.`;
+};
+document.getElementById('bDump').onclick=()=>{
+  const g = bestEverGenome || bodies[champIdx].g;
+  const nodes=[],springs=[];
+  for(let i=0;i<MAXN;i++) if(g.nAct[i])
+    nodes.push(`  n${i}  pos(${g.nx[i].toFixed(2)}, ${g.ny[i].toFixed(2)})  m=${g.nm[i].toFixed(2)}  μ=${g.nf[i].toFixed(3)}`);
+  for(let s=0;s<MAXS;s++) if(g.sAct[s] && g.nAct[g.si[s]] && g.nAct[g.sj[s]] && g.si[s]!==g.sj[s]){
+    const a=g.sa[s], kind = Math.abs(a)<0.05 ? 'BONE  ' : (a>0 ? 'EXPAND' : 'CONTRA');
+    springs.push(`  ${kind} n${g.si[s]}–n${g.sj[s]}  k=${g.sk[s].toFixed(0)}  rest=${g.sr[s].toFixed(2)}  gain=${a.toFixed(3)}`);
+  }
+  let learners=[];
+  for(let p=0;p<P;p++) if(g.eta[p]>0.01){
+    const name = p<NH ? `hid${p}` : `mot${p-NH}`;
+    learners.push(`  ${name}  η=${g.eta[p].toFixed(3)}  hebb=${g.pA[p].toFixed(2)} pre=${g.pB[p].toFixed(2)} post=${g.pC[p].toFixed(2)} homeo=${g.pD[p].toFixed(2)}`);
+  }
+  assay.textContent =
+    `CHAMPION GENOME  (fitness ${bestEverFit.toFixed(1)})\n\n`+
+    `NODES (${nodes.length})\n${nodes.join('\n')}\n\n`+
+    `SPRINGS (${springs.length})\n${springs.join('\n')}\n\n`+
+    `NEURONS THAT LEARN (${learners.length} of ${P})\n`+
+    (learners.length?learners.join('\n'):'  none — this lineage is fully hardwired');
+};
+
+layout();
+initPop();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
