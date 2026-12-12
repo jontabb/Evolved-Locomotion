@@ -242,7 +242,7 @@ You are free to share and adapt it, for any purpose including commercially,
 provided you give appropriate credit, link to the licence, and indicate if
 changes were made.
 
-Please credit as: **Evolved Locomotion — <ADD YOUR PROJECT URL HERE>**
+Please credit as: **Evolved Locomotion — (https://github.com/jontabb/Evolved-Locomotion)**
 
 The simulation source files (`locomotion-sim*.html`) are licensed separately,
 under the MIT Licence. See `LICENSE.md`.
